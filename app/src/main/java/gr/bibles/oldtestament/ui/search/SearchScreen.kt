@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -284,7 +285,11 @@ fun SearchScreen(
         ModalBottomSheet(
             onDismissRequest = { showBookFilterSheet = false },
             containerColor = palette.surfaceElevated,
-            contentColor = palette.ink
+            contentColor = palette.ink,
+            modifier = Modifier
+                .statusBarsPadding()
+                .displayCutoutPadding()
+                .padding(top = 8.dp)
         ) {
             Column(
                 modifier = Modifier

@@ -28,10 +28,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -1133,16 +1135,37 @@ private fun VerseActionSheet(
 ) {
     val palette = LocalReadingPalette.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val maxSheetBodyHeight = (LocalConfiguration.current.screenHeightDp * 0.78f).coerceAtLeast(240f).dp
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = palette.surfaceElevated,
-        contentColor = palette.ink
+        contentColor = palette.ink,
+        modifier = Modifier
+            .statusBarsPadding()
+            .displayCutoutPadding()
+            .padding(top = 8.dp),
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp, bottom = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(palette.divider)
+                )
+            }
+        }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = maxSheetBodyHeight)
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
@@ -1263,7 +1286,11 @@ private fun QuickBookSelectorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = palette.surfaceElevated,
-        contentColor = palette.ink
+        contentColor = palette.ink,
+        modifier = Modifier
+            .statusBarsPadding()
+            .displayCutoutPadding()
+            .padding(top = 8.dp)
     ) {
         Column(
             modifier = Modifier
