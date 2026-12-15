@@ -6,6 +6,14 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
 import android.widget.Toast
+import kotlinx.coroutines.flow.MutableSharedFlow
+
+object UpdateInstallBus {
+    val confirmIntents = MutableSharedFlow<Intent>(extraBufferCapacity = 1)
+
+    @Volatile
+    var hasActiveCollector: Boolean = false
+}
 
 class UpdateInstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -16,12 +24,16 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 } else {
                     @Suppress("DEPRECATION")
                     intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                } ?: return
+
+                if (UpdateInstallBus.hasActiveCollector &&
+                    UpdateInstallBus.confirmIntents.tryEmit(confirmIntent)
+                ) {
+                    return
                 }
-                confirmIntent?.apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }?.let {
-                    runCatching { context.startActivity(it) }
-                }
+
+                confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { context.startActivity(confirmIntent) }
             }
 
             PackageInstaller.STATUS_SUCCESS,

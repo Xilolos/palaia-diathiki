@@ -49,6 +49,7 @@ import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
 import gr.bibles.oldtestament.ui.theme.OldTestamentTheme
+import gr.bibles.oldtestament.updater.UpdateInstallBus
 import gr.bibles.oldtestament.updater.UpdateState
 
 @Composable
@@ -112,6 +113,25 @@ fun OldTestamentApp(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    DisposableEffect(Unit) {
+        UpdateInstallBus.hasActiveCollector = true
+        onDispose { UpdateInstallBus.hasActiveCollector = false }
+    }
+
+    LaunchedEffect(context) {
+        UpdateInstallBus.confirmIntents.collect { confirmIntent ->
+            runCatching {
+                val activity = context as? Activity
+                if (activity != null) {
+                    activity.startActivity(confirmIntent)
+                } else {
+                    confirmIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(confirmIntent)
+                }
+            }
+        }
     }
 
     val isSystemDark = isSystemInDarkTheme()

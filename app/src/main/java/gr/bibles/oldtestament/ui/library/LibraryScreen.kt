@@ -58,7 +58,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -77,7 +76,7 @@ import gr.bibles.oldtestament.data.ReadingHistoryEntity
 import gr.bibles.oldtestament.data.ReadingMode
 import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
-import gr.bibles.oldtestament.ui.components.rememberBoundarySwipeConnection
+import gr.bibles.oldtestament.ui.components.boundaryTabSwipe
 import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.reader.TextOptionsControls
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
@@ -185,18 +184,16 @@ fun LibraryScreen(
             )
         }
 
-        val boundarySwipe = rememberBoundarySwipeConnection(
-            pagerState = pagerState,
-            onSwipePrevTab = onSwipePrevTab,
-            onSwipeNextTab = onSwipeNextTab
-        )
-
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .nestedScroll(boundarySwipe)
+                .boundaryTabSwipe(
+                    pagerState = pagerState,
+                    onSwipePrevTab = onSwipePrevTab,
+                    onSwipeNextTab = onSwipeNextTab
+                )
         ) { page ->
             val tab = tabs[page]
             when (tab) {
