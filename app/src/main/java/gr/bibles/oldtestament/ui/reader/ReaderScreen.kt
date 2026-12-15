@@ -225,101 +225,89 @@ fun ReaderScreen(
                 CircularProgressIndicator(color = palette.accent, strokeWidth = 2.5.dp)
             }
         } else {
-            val chapterKey = (uiState.currentBook?.id ?: 0) * 1000 + uiState.currentChapter
-            AnimatedContent(
-                targetState = chapterKey,
-                transitionSpec = {
-                    val forward = targetState >= initialState
-                    (slideInHorizontally(tween(240)) { if (forward) it / 4 else -it / 4 } + fadeIn(tween(200)))
-                        .togetherWith(slideOutHorizontally(tween(200)) { if (forward) -it / 4 else it / 4 } + fadeOut(tween(150)))
-                },
-                label = "chapterSlide",
-                modifier = Modifier.fillMaxSize()
-            ) { _ ->
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.TopCenter
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .widthIn(max = 680.dp)
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onChromeVisibilityChange(!chromeVisible) }
+                        ),
+                    contentPadding = PaddingValues(
+                        top = topChromeHeightDp + 18.dp,
+                        bottom = 116.dp,
+                        start = 22.dp,
+                        end = 22.dp
+                    )
                 ) {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .widthIn(max = 680.dp)
-                            .fillMaxSize()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = { onChromeVisibilityChange(!chromeVisible) }
-                            ),
-                        contentPadding = PaddingValues(
-                            top = topChromeHeightDp + 18.dp,
-                            bottom = 116.dp,
-                            start = 22.dp,
-                            end = 22.dp
+                    item(key = "chapter_header") {
+                        val book = uiState.currentBook
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text(
+                                text = book?.category?.label?.uppercase() ?: "",
+                                fontFamily = InterFontFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 1.2.sp,
+                                color = palette.accent
+                            )
+                            Text(
+                                text = if (book != null) {
+                                    if (book.chapterCount == 1) book.title else "${book.title} · Κεφάλαιο ${uiState.currentChapter}"
+                                } else "",
+                                fontFamily = LiterataFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 26.sp,
+                                lineHeight = 32.sp,
+                                color = palette.ink
+                            )
+                            Text(
+                                text = settings.readingMode.label,
+                                fontFamily = InterFontFamily,
+                                fontSize = 13.sp,
+                                color = palette.secondaryInk
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+                        }
+                    }
+
+                    items(uiState.verses, key = { it.id }) { verse ->
+                        val isBookmarked = bookmarkedVerses.contains(verse.verseNumber)
+                        val isSelected = selectedVerse?.id == verse.id
+                        VerseRow(
+                            verse = verse,
+                            settings = settings,
+                            isBookmarked = isBookmarked,
+                            isHighlighted = isSelected,
+                            onClick = { selectedVerse = verse }
                         )
-                    ) {
-                        item(key = "chapter_header") {
-                            val book = uiState.currentBook
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 20.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Text(
-                                    text = book?.category?.label?.uppercase() ?: "",
-                                    fontFamily = InterFontFamily,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 1.2.sp,
-                                    color = palette.accent
-                                )
-                                Text(
-                                    text = if (book != null) {
-                                        if (book.chapterCount == 1) book.title else "${book.title} · Κεφάλαιο ${uiState.currentChapter}"
-                                    } else "",
-                                    fontFamily = LiterataFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 26.sp,
-                                    lineHeight = 32.sp,
-                                    color = palette.ink
-                                )
-                                Text(
-                                    text = settings.readingMode.label,
-                                    fontFamily = InterFontFamily,
-                                    fontSize = 13.sp,
-                                    color = palette.secondaryInk
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+                    }
+
+                    item(key = "chapter_footer") {
+                        ChapterFooterNav(
+                            hasPrevious = hasPreviousChapter,
+                            hasNext = hasNextChapter,
+                            onPrevious = {
+                                haptics.tick()
+                                onPreviousChapter()
+                            },
+                            onNext = {
+                                haptics.tick()
+                                onNextChapter()
                             }
-                        }
-
-                        items(uiState.verses, key = { it.id }) { verse ->
-                            val isBookmarked = bookmarkedVerses.contains(verse.verseNumber)
-                            val isSelected = selectedVerse?.id == verse.id
-                            VerseRow(
-                                verse = verse,
-                                settings = settings,
-                                isBookmarked = isBookmarked,
-                                isHighlighted = isSelected,
-                                onClick = { selectedVerse = verse }
-                            )
-                        }
-
-                        item(key = "chapter_footer") {
-                            ChapterFooterNav(
-                                hasPrevious = hasPreviousChapter,
-                                hasNext = hasNextChapter,
-                                onPrevious = {
-                                    haptics.tick()
-                                    onPreviousChapter()
-                                },
-                                onNext = {
-                                    haptics.tick()
-                                    onNextChapter()
-                                }
-                            )
-                        }
+                        )
                     }
                 }
             }

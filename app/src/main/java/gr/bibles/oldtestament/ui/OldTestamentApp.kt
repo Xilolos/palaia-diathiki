@@ -5,8 +5,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,11 +81,9 @@ fun OldTestamentApp(
             AnimatedContent(
                 targetState = currentDest,
                 transitionSpec = {
-                    val forward = targetState.ordinal > initialState.ordinal
-                    (slideInHorizontally(tween(220)) { if (forward) it / 5 else -it / 5 } + fadeIn(tween(180)))
-                        .togetherWith(slideOutHorizontally(tween(180)) { if (forward) -it / 5 else it / 5 } + fadeOut(tween(140)))
+                    fadeIn(tween(140)) togetherWith fadeOut(tween(110))
                 },
-                label = "mainDestinationSlide",
+                label = "mainDestinationFade",
                 modifier = Modifier.fillMaxSize()
             ) { dest ->
                 when (dest) {
