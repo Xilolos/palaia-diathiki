@@ -1,5 +1,12 @@
 package gr.bibles.oldtestament.ui.books
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -61,6 +68,7 @@ import gr.bibles.oldtestament.data.GreekNormalizer
 import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.ui.components.EditorialSearchField
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
+import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
@@ -78,10 +86,12 @@ fun BooksScreen(
     books: List<Book>,
     currentBook: Book?,
     currentChapter: Int,
+    showContinueReading: Boolean,
     onContinueReading: () -> Unit,
     onSelectBookChapter: (bookId: Int, chapter: Int) -> Unit
 ) {
     val palette = LocalReadingPalette.current
+    val haptics = rememberHaptics()
     var selectedTab by remember { mutableStateOf(BookCategoryTab.ALL) }
     var filterQuery by remember { mutableStateOf("") }
     var activePickerBook by remember { mutableStateOf<Book?>(null) }
@@ -133,151 +143,175 @@ fun BooksScreen(
             modifier = Modifier.padding(horizontal = 8.dp)
         )
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 4.dp, bottom = 116.dp)
-        ) {
-            if (currentBook != null && selectedTab == BookCategoryTab.ALL && filterQuery.isBlank()) {
-                item(key = "continue_row") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onContinueReading)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 15.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = "ΣΥΝΕΧΕΙΑ ΑΝΑΓΝΩΣΗΣ",
-                                    fontFamily = InterFontFamily,
-                                    fontSize = 10.5.sp,
-                                    letterSpacing = 1.1.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.accent
-                                )
-                                Text(
-                                    text = "${currentBook.title} · Κεφάλαιο $currentChapter",
-                                    fontFamily = LiterataFontFamily,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.ink
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = null,
-                                tint = palette.accent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 20.dp),
-                            thickness = 0.5.dp,
-                            color = palette.divider
-                        )
-                    }
+        AnimatedContent(
+            targetState = selectedTab,
+            transitionSpec = {
+                val forward = targetState.ordinal > initialState.ordinal
+                (slideInHorizontally(tween(210)) { if (forward) it / 5 else -it / 5 } + fadeIn(tween(180)))
+                    .togetherWith(slideOutHorizontally(tween(170)) { if (forward) -it / 5 else it / 5 } + fadeOut(tween(140)))
+            },
+            label = "bookCategorySlide",
+            modifier = Modifier.fillMaxSize()
+        ) { tab ->
+            val tabBooks = remember(books, tab, normalizedQuery) {
+                books.filter { book ->
+                    val matchesCat = tab.category == null || book.category == tab.category
+                    val matchesSearch = normalizedQuery.isBlank() ||
+                        GreekNormalizer.normalize(book.title).contains(normalizedQuery) ||
+                        GreekNormalizer.normalize(book.shortTitle).contains(normalizedQuery)
+                    matchesCat && matchesSearch
                 }
             }
-
-            items(filteredBooks, key = { it.id }) { book ->
-                val isCurrent = currentBook?.id == book.id
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 56.dp)
-                            .clickable {
-                                if (book.chapterCount == 1) {
-                                    onSelectBookChapter(book.id, 1)
-                                } else {
-                                    activePickerBook = book
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 116.dp)
+            ) {
+                if (showContinueReading && currentBook != null && tab == BookCategoryTab.ALL && filterQuery.isBlank()) {
+                    item(key = "continue_row") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    haptics.tick()
+                                    onContinueReading()
                                 }
-                            }
-                            .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier.width(28.dp),
-                            contentAlignment = Alignment.CenterStart
                         ) {
-                            if (isCurrent) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(palette.accent)
-                                )
-                            } else {
-                                Text(
-                                    text = book.sortOrder.toString().padStart(2, '0'),
-                                    fontFamily = InterFontFamily,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = palette.secondaryInk
-                                )
-                            }
-                        }
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = book.title,
-                                fontFamily = LiterataFontFamily,
-                                fontSize = 17.sp,
-                                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (isCurrent) palette.accent else palette.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = book.category.label,
-                                fontFamily = InterFontFamily,
-                                fontSize = 12.sp,
-                                color = palette.secondaryInk
-                            )
-                        }
-
-                        Text(
-                            text = "${book.chapterCount} κεφ.",
-                            fontFamily = InterFontFamily,
-                            fontSize = 12.sp,
-                            color = palette.secondaryInk,
-                            modifier = Modifier.padding(end = 4.dp)
-                        )
-
-                        if (book.introText.isNotBlank()) {
-                            IconButton(
-                                onClick = { introBook = book },
-                                modifier = Modifier.size(36.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 15.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = "ΣΥΝΕΧΕΙΑ ΑΝΑΓΝΩΣΗΣ",
+                                        fontFamily = InterFontFamily,
+                                        fontSize = 10.5.sp,
+                                        letterSpacing = 1.1.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.accent
+                                    )
+                                    Text(
+                                        text = "${currentBook.title} · Κεφάλαιο $currentChapter",
+                                        fontFamily = LiterataFontFamily,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.ink
+                                    )
+                                }
                                 Icon(
-                                    imageVector = Icons.Outlined.Info,
-                                    contentDescription = "Εισαγωγή βιβλίου",
-                                    tint = palette.secondaryInk,
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    tint = palette.accent,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 20.dp),
+                                thickness = 0.5.dp,
+                                color = palette.divider
+                            )
                         }
+                    }
+                }
 
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = palette.secondaryInk.copy(alpha = 0.7f),
-                            modifier = Modifier.size(20.dp)
+                items(tabBooks, key = { it.id }) { book ->
+                    val isCurrent = showContinueReading && currentBook?.id == book.id
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 56.dp)
+                                .clickable {
+                                    haptics.tick()
+                                    if (book.chapterCount == 1) {
+                                        onSelectBookChapter(book.id, 1)
+                                    } else {
+                                        activePickerBook = book
+                                    }
+                                }
+                                .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier.width(28.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                if (isCurrent) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.accent)
+                                    )
+                                } else {
+                                    Text(
+                                        text = book.sortOrder.toString().padStart(2, '0'),
+                                        fontFamily = InterFontFamily,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = palette.secondaryInk
+                                    )
+                                }
+                            }
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = book.title,
+                                    fontFamily = LiterataFontFamily,
+                                    fontSize = 17.sp,
+                                    fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (isCurrent) palette.accent else palette.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = book.category.label,
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 12.sp,
+                                    color = palette.secondaryInk
+                                )
+                            }
+
+                            Text(
+                                text = "${book.chapterCount} κεφ.",
+                                fontFamily = InterFontFamily,
+                                fontSize = 12.sp,
+                                color = palette.secondaryInk,
+                                modifier = Modifier.padding(end = 4.dp)
+                            )
+
+                            if (book.introText.isNotBlank()) {
+                                IconButton(
+                                    onClick = { introBook = book },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Info,
+                                        contentDescription = "Εισαγωγή βιβλίου",
+                                        tint = palette.secondaryInk,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = palette.secondaryInk.copy(alpha = 0.7f),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 48.dp, end = 20.dp),
+                            thickness = 0.5.dp,
+                            color = palette.divider.copy(alpha = 0.7f)
                         )
                     }
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 48.dp, end = 20.dp),
-                        thickness = 0.5.dp,
-                        color = palette.divider.copy(alpha = 0.7f)
-                    )
                 }
             }
         }
@@ -459,6 +493,7 @@ private fun BooksScreenPreview() {
             books = sample,
             currentBook = sample.first(),
             currentChapter = 3,
+            showContinueReading = true,
             onContinueReading = {},
             onSelectBookChapter = { _, _ -> }
         )

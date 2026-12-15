@@ -7,11 +7,16 @@ import android.content.Context
 import android.content.Intent
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -103,6 +108,7 @@ import gr.bibles.oldtestament.ui.ReaderUiState
 import gr.bibles.oldtestament.ui.books.BookIntroDialog
 import gr.bibles.oldtestament.ui.books.ChapterPickerSheet
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
+import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
@@ -134,6 +140,7 @@ fun ReaderScreen(
     onOpenTextOptions: () -> Unit
 ) {
     val palette = LocalReadingPalette.current
+    val haptics = rememberHaptics()
     val context = LocalContext.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -218,83 +225,101 @@ fun ReaderScreen(
                 CircularProgressIndicator(color = palette.accent, strokeWidth = 2.5.dp)
             }
         } else {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .widthIn(max = 680.dp)
-                        .fillMaxSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { onChromeVisibilityChange(!chromeVisible) }
-                        ),
-                    contentPadding = PaddingValues(
-                        top = topChromeHeightDp + 18.dp,
-                        bottom = 116.dp,
-                        start = 22.dp,
-                        end = 22.dp
-                    )
+            val chapterKey = (uiState.currentBook?.id ?: 0) * 1000 + uiState.currentChapter
+            AnimatedContent(
+                targetState = chapterKey,
+                transitionSpec = {
+                    val forward = targetState >= initialState
+                    (slideInHorizontally(tween(240)) { if (forward) it / 4 else -it / 4 } + fadeIn(tween(200)))
+                        .togetherWith(slideOutHorizontally(tween(200)) { if (forward) -it / 4 else it / 4 } + fadeOut(tween(150)))
+                },
+                label = "chapterSlide",
+                modifier = Modifier.fillMaxSize()
+            ) { _ ->
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter
                 ) {
-                    item(key = "chapter_header") {
-                        val book = uiState.currentBook
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text(
-                                text = book?.category?.label?.uppercase() ?: "",
-                                fontFamily = InterFontFamily,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 1.2.sp,
-                                color = palette.accent
-                            )
-                            Text(
-                                text = if (book != null) {
-                                    if (book.chapterCount == 1) book.title else "${book.title} · Κεφάλαιο ${uiState.currentChapter}"
-                                } else "",
-                                fontFamily = LiterataFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 26.sp,
-                                lineHeight = 32.sp,
-                                color = palette.ink
-                            )
-                            Text(
-                                text = settings.readingMode.label,
-                                fontFamily = InterFontFamily,
-                                fontSize = 13.sp,
-                                color = palette.secondaryInk
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .widthIn(max = 680.dp)
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { onChromeVisibilityChange(!chromeVisible) }
+                            ),
+                        contentPadding = PaddingValues(
+                            top = topChromeHeightDp + 18.dp,
+                            bottom = 116.dp,
+                            start = 22.dp,
+                            end = 22.dp
+                        )
+                    ) {
+                        item(key = "chapter_header") {
+                            val book = uiState.currentBook
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 20.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(
+                                    text = book?.category?.label?.uppercase() ?: "",
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 1.2.sp,
+                                    color = palette.accent
+                                )
+                                Text(
+                                    text = if (book != null) {
+                                        if (book.chapterCount == 1) book.title else "${book.title} · Κεφάλαιο ${uiState.currentChapter}"
+                                    } else "",
+                                    fontFamily = LiterataFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 26.sp,
+                                    lineHeight = 32.sp,
+                                    color = palette.ink
+                                )
+                                Text(
+                                    text = settings.readingMode.label,
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 13.sp,
+                                    color = palette.secondaryInk
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+                            }
                         }
-                    }
 
-                    items(uiState.verses, key = { it.id }) { verse ->
-                        val isBookmarked = bookmarkedVerses.contains(verse.verseNumber)
-                        val isSelected = selectedVerse?.id == verse.id
-                        VerseRow(
-                            verse = verse,
-                            settings = settings,
-                            isBookmarked = isBookmarked,
-                            isHighlighted = isSelected,
-                            onClick = { selectedVerse = verse }
-                        )
-                    }
+                        items(uiState.verses, key = { it.id }) { verse ->
+                            val isBookmarked = bookmarkedVerses.contains(verse.verseNumber)
+                            val isSelected = selectedVerse?.id == verse.id
+                            VerseRow(
+                                verse = verse,
+                                settings = settings,
+                                isBookmarked = isBookmarked,
+                                isHighlighted = isSelected,
+                                onClick = { selectedVerse = verse }
+                            )
+                        }
 
-                    item(key = "chapter_footer") {
-                        ChapterFooterNav(
-                            hasPrevious = hasPreviousChapter,
-                            hasNext = hasNextChapter,
-                            onPrevious = onPreviousChapter,
-                            onNext = onNextChapter
-                        )
+                        item(key = "chapter_footer") {
+                            ChapterFooterNav(
+                                hasPrevious = hasPreviousChapter,
+                                hasNext = hasNextChapter,
+                                onPrevious = {
+                                    haptics.tick()
+                                    onPreviousChapter()
+                                },
+                                onNext = {
+                                    haptics.tick()
+                                    onNextChapter()
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -317,6 +342,7 @@ fun ReaderScreen(
                 chapter = uiState.currentChapter,
                 readingMode = settings.readingMode,
                 onBookChapterClick = {
+                    haptics.tick()
                     val book = uiState.currentBook
                     if (book != null && book.chapterCount > 1) {
                         showChapterPicker = true
@@ -324,8 +350,14 @@ fun ReaderScreen(
                         showBookSelector = true
                     }
                 },
-                onOpenIntro = { showBookIntro = true },
-                onOpenTextOptions = onOpenTextOptions,
+                onOpenIntro = {
+                    haptics.tick()
+                    showBookIntro = true
+                },
+                onOpenTextOptions = {
+                    haptics.tick()
+                    onOpenTextOptions()
+                },
                 onSelectMode = { mode ->
                     val firstIdx = listState.firstVisibleItemIndex
                     val firstOffset = listState.firstVisibleItemScrollOffset
@@ -384,7 +416,10 @@ fun ReaderScreen(
             activeMode = settings.readingMode,
             isBookmarked = isBookmarked,
             onDismiss = { selectedVerse = null },
-            onToggleBookmark = { onToggleBookmark(verse) },
+            onToggleBookmark = {
+                haptics.confirm()
+                onToggleBookmark(verse)
+            },
             onCopy = {
                 val citation = "$bookTitle ${verse.chapter}:${verse.verseNumber}"
                 val content = verse.textFor(settings.readingMode).ifBlank { verse.lxxText }
@@ -527,101 +562,113 @@ private fun VerseRow(
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 7.dp)
     ) {
-        if (settings.readingMode == ReadingMode.PARALLEL) {
-            if (verse.verseNumber > 0 && settings.showVerseNumbers) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(bottom = 5.dp)
-                ) {
+        AnimatedContent(
+            targetState = settings.readingMode,
+            transitionSpec = {
+                val forward = targetState.ordinal > initialState.ordinal
+                (slideInHorizontally(tween(180)) { if (forward) it / 8 else -it / 8 } + fadeIn(tween(160)))
+                    .togetherWith(slideOutHorizontally(tween(140)) { if (forward) -it / 8 else it / 8 } + fadeOut(tween(120)))
+            },
+            label = "verseModeSlide"
+        ) { mode ->
+            if (mode == ReadingMode.PARALLEL) {
+                Column {
+                    if (verse.verseNumber > 0 && settings.showVerseNumbers) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(bottom = 5.dp)
+                        ) {
+                            Text(
+                                text = "Στίχος ${verse.verseNumber}",
+                                fontFamily = InterFontFamily,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.accent
+                            )
+                            if (isBookmarked) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bookmark,
+                                    contentDescription = "Αποθηκευμένος στίχος",
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (settings.parallelShowOriginal && verse.lxxText.isNotBlank()) {
+                            Text(
+                                text = verse.lxxText,
+                                fontFamily = bodyFont,
+                                fontStyle = FontStyle.Italic,
+                                fontSize = (settings.fontSizeSp * 0.92f).sp,
+                                lineHeight = (settings.fontSizeSp * 0.92f * settings.lineHeightMultiplier).sp,
+                                textAlign = align,
+                                color = palette.secondaryInk
+                            )
+                        }
+                        if (settings.parallelShowKolitsaras && verse.kolitsarasText.isNotBlank()) {
+                            ParallelCommentaryBlock(
+                                label = "ΚΟΛΙΤΣΑΡΑΣ",
+                                text = verse.kolitsarasText,
+                                settings = settings,
+                                accentLabel = true
+                            )
+                        }
+                        if (settings.parallelShowTrempelas && verse.trempelasText.isNotBlank()) {
+                            ParallelCommentaryBlock(
+                                label = "ΤΡΕΜΠΕΛΑΣ",
+                                text = verse.trempelasText,
+                                settings = settings,
+                                accentLabel = false
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(thickness = 0.5.dp, color = palette.divider.copy(alpha = 0.6f))
+                }
+            } else {
+                val content = verse.textFor(mode)
+                    .ifBlank { verse.lxxText }
+                val annotated = buildAnnotatedString {
+                    if (verse.verseNumber > 0 && settings.showVerseNumbers) {
+                        withStyle(
+                            SpanStyle(
+                                fontFamily = InterFontFamily,
+                                fontSize = (settings.fontSizeSp * 0.68f).sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.accent,
+                                baselineShift = BaselineShift.Superscript
+                            )
+                        ) {
+                            append("${verse.verseNumber}\u2009 ")
+                        }
+                    }
+                    append(content)
+                }
+
+                Row(verticalAlignment = Alignment.Top) {
                     Text(
-                        text = "Στίχος ${verse.verseNumber}",
-                        fontFamily = InterFontFamily,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.accent
+                        text = annotated,
+                        fontFamily = bodyFont,
+                        fontSize = fontSize,
+                        lineHeight = lineHeight,
+                        textAlign = align,
+                        color = palette.ink,
+                        modifier = Modifier.weight(1f)
                     )
                     if (isBookmarked) {
                         Icon(
                             imageVector = Icons.Rounded.Bookmark,
-                            contentDescription = "Αποθηκευμένος στίχος",
+                            contentDescription = "Σελιδοδείκτης",
                             tint = palette.accent,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier
+                                .padding(start = 6.dp, top = 5.dp)
+                                .size(14.dp)
                         )
                     }
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (settings.parallelShowOriginal && verse.lxxText.isNotBlank()) {
-                    Text(
-                        text = verse.lxxText,
-                        fontFamily = bodyFont,
-                        fontStyle = FontStyle.Italic,
-                        fontSize = (settings.fontSizeSp * 0.92f).sp,
-                        lineHeight = (settings.fontSizeSp * 0.92f * settings.lineHeightMultiplier).sp,
-                        textAlign = align,
-                        color = palette.secondaryInk
-                    )
-                }
-                if (settings.parallelShowKolitsaras && verse.kolitsarasText.isNotBlank()) {
-                    ParallelCommentaryBlock(
-                        label = "ΚΟΛΙΤΣΑΡΑΣ",
-                        text = verse.kolitsarasText,
-                        settings = settings,
-                        accentLabel = true
-                    )
-                }
-                if (settings.parallelShowTrempelas && verse.trempelasText.isNotBlank()) {
-                    ParallelCommentaryBlock(
-                        label = "ΤΡΕΜΠΕΛΑΣ",
-                        text = verse.trempelasText,
-                        settings = settings,
-                        accentLabel = false
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider(thickness = 0.5.dp, color = palette.divider.copy(alpha = 0.6f))
-        } else {
-            val content = verse.textFor(settings.readingMode)
-                .ifBlank { verse.lxxText }
-            val annotated = buildAnnotatedString {
-                if (verse.verseNumber > 0 && settings.showVerseNumbers) {
-                    withStyle(
-                        SpanStyle(
-                            fontFamily = InterFontFamily,
-                            fontSize = (settings.fontSizeSp * 0.68f).sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.accent,
-                            baselineShift = BaselineShift.Superscript
-                        )
-                    ) {
-                        append("${verse.verseNumber}\u2009 ")
-                    }
-                }
-                append(content)
-            }
-
-            Row(verticalAlignment = Alignment.Top) {
-                Text(
-                    text = annotated,
-                    fontFamily = bodyFont,
-                    fontSize = fontSize,
-                    lineHeight = lineHeight,
-                    textAlign = align,
-                    color = palette.ink,
-                    modifier = Modifier.weight(1f)
-                )
-                if (isBookmarked) {
-                    Icon(
-                        imageVector = Icons.Rounded.Bookmark,
-                        contentDescription = "Σελιδοδείκτης",
-                        tint = palette.accent,
-                        modifier = Modifier
-                            .padding(start = 6.dp, top = 5.dp)
-                            .size(14.dp)
-                    )
                 }
             }
         }

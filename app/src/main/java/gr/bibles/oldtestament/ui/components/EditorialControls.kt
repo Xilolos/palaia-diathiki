@@ -169,6 +169,7 @@ fun <T> EditorialUnderlineTabs(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalReadingPalette.current
+    val haptics = rememberHaptics()
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -183,7 +184,12 @@ fun <T> EditorialUnderlineTabs(
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = { onSelect(item) }
+                            onClick = {
+                                if (!isSelected) {
+                                    haptics.tick()
+                                }
+                                onSelect(item)
+                            }
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween

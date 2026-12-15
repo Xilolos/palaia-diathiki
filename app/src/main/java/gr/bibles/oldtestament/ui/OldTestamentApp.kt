@@ -1,6 +1,13 @@
 package gr.bibles.oldtestament.ui
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,7 +64,7 @@ fun OldTestamentApp(
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val autoUpdatePrompt by viewModel.autoUpdatePrompt.collectAsStateWithLifecycle()
 
-    var currentDest by remember { mutableStateOf(NavDestination.READER) }
+    var currentDest by remember { mutableStateOf(NavDestination.BOOKS) }
     var readerChromeVisible by remember { mutableStateOf(true) }
     var showTextOptions by remember { mutableStateOf(false) }
 
@@ -73,104 +80,124 @@ fun OldTestamentApp(
 
     OldTestamentTheme(readingTheme = settings.theme) {
         Box(modifier = Modifier.fillMaxSize()) {
-            when (currentDest) {
-                NavDestination.READER -> {
-                    ReaderScreen(
-                        uiState = readerState,
-                        books = books,
-                        settings = settings,
-                        bookmarkedVerses = chapterBookmarkedVerses,
-                        chromeVisible = readerChromeVisible,
-                        onChromeVisibilityChange = { readerChromeVisible = it },
-                        onReadingModeChange = viewModel::setReadingMode,
-                        onOpenBookChapter = { bookId, ch ->
-                            viewModel.openChapter(bookId, ch, scrollToVerse = 1)
-                        },
-                        onPreviousChapter = viewModel::goPreviousChapter,
-                        onNextChapter = viewModel::goNextChapter,
-                        hasPreviousChapter = viewModel.hasPreviousChapter(),
-                        hasNextChapter = viewModel.hasNextChapter(),
-                        onToggleBookmark = viewModel::toggleBookmark,
-                        onVisibleVerseChanged = viewModel::updateVisibleVerse,
-                        onClearTargetScroll = viewModel::clearTargetScrollVerse,
-                        onOpenTextOptions = { showTextOptions = true }
-                    )
-                }
-
-                NavDestination.BOOKS -> {
-                    BooksScreen(
-                        books = books,
-                        currentBook = readerState.currentBook,
-                        currentChapter = readerState.currentChapter,
-                        onContinueReading = { currentDest = NavDestination.READER },
-                        onSelectBookChapter = { bookId, ch ->
-                            viewModel.openChapter(bookId, ch, scrollToVerse = 1)
-                            currentDest = NavDestination.READER
-                            readerChromeVisible = true
-                        }
-                    )
-                }
-
-                NavDestination.SEARCH -> {
-                    SearchScreen(
-                        uiState = searchState,
-                        books = books,
-                        onQueryChange = viewModel::updateSearchQuery,
-                        onScopeChange = viewModel::updateSearchScope,
-                        onBookFilterChange = viewModel::updateSearchBookFilter,
-                        onResultClick = { hit ->
-                            viewModel.openChapter(
-                                bookId = hit.bookId,
-                                chapter = hit.chapter,
-                                scrollToVerse = hit.verseNumber,
-                                switchMode = hit.matchedMode
-                            )
-                            currentDest = NavDestination.READER
-                            readerChromeVisible = true
-                        }
-                    )
-                }
-
-                NavDestination.LIBRARY -> {
-                    LibraryScreen(
-                        bookmarks = bookmarks,
-                        history = history,
-                        effectiveGithubRepo = viewModel.effectiveGithubRepo(),
-                        autoCheckUpdates = settings.autoCheckUpdates,
-                        updateState = updateState,
-                        onOpenBookmark = { bm ->
-                            val mode = runCatching { ReadingMode.valueOf(bm.readingMode) }.getOrNull()
-                            viewModel.openChapter(
-                                bookId = bm.bookId,
-                                chapter = bm.chapter,
-                                scrollToVerse = bm.verse,
-                                switchMode = mode
-                            )
-                            currentDest = NavDestination.READER
-                            readerChromeVisible = true
-                        },
-                        onDeleteBookmark = viewModel::removeBookmark,
-                        onOpenHistory = { entry ->
-                            viewModel.openChapter(entry.bookId, entry.chapter, scrollToVerse = entry.verse)
-                            currentDest = NavDestination.READER
-                            readerChromeVisible = true
-                        },
-                        onClearHistory = viewModel::clearHistory,
-                        onSaveGithubRepo = viewModel::setGithubRepoOverride,
-                        onAutoCheckUpdatesChange = viewModel::setAutoCheckUpdates,
-                        onCheckUpdates = viewModel::checkForUpdates,
-                        onDownloadUpdate = viewModel::downloadUpdate,
-                        onInstallApk = { file ->
-                            val launched = viewModel.updater.installApk(file)
-                            if (!launched) {
-                                Toast.makeText(
-                                    context,
-                                    "Ενεργοποιήστε την άδεια εγκατάστασης από άγνωστες πηγές και πατήστε ξανά.",
-                                    Toast.LENGTH_LONG
-                                ).show()
+            AnimatedContent(
+                targetState = currentDest,
+                transitionSpec = {
+                    val forward = targetState.ordinal > initialState.ordinal
+                    (slideInHorizontally(tween(220)) { if (forward) it / 5 else -it / 5 } + fadeIn(tween(180)))
+                        .togetherWith(slideOutHorizontally(tween(180)) { if (forward) -it / 5 else it / 5 } + fadeOut(tween(140)))
+                },
+                label = "mainDestinationSlide",
+                modifier = Modifier.fillMaxSize()
+            ) { dest ->
+                when (dest) {
+                    NavDestination.BOOKS -> {
+                        BooksScreen(
+                            books = books,
+                            currentBook = readerState.currentBook,
+                            currentChapter = readerState.currentChapter,
+                            showContinueReading = settings.hasStartedReading,
+                            onContinueReading = { currentDest = NavDestination.READER },
+                            onSelectBookChapter = { bookId, ch ->
+                                viewModel.openChapter(bookId, ch, scrollToVerse = 1)
+                                currentDest = NavDestination.READER
+                                readerChromeVisible = true
                             }
-                        }
-                    )
+                        )
+                    }
+
+                    NavDestination.READER -> {
+                        ReaderScreen(
+                            uiState = readerState,
+                            books = books,
+                            settings = settings,
+                            bookmarkedVerses = chapterBookmarkedVerses,
+                            chromeVisible = readerChromeVisible,
+                            onChromeVisibilityChange = { readerChromeVisible = it },
+                            onReadingModeChange = viewModel::setReadingMode,
+                            onOpenBookChapter = { bookId, ch ->
+                                viewModel.openChapter(bookId, ch, scrollToVerse = 1)
+                            },
+                            onPreviousChapter = viewModel::goPreviousChapter,
+                            onNextChapter = viewModel::goNextChapter,
+                            hasPreviousChapter = viewModel.hasPreviousChapter(),
+                            hasNextChapter = viewModel.hasNextChapter(),
+                            onToggleBookmark = viewModel::toggleBookmark,
+                            onVisibleVerseChanged = viewModel::updateVisibleVerse,
+                            onClearTargetScroll = viewModel::clearTargetScrollVerse,
+                            onOpenTextOptions = { showTextOptions = true }
+                        )
+                    }
+
+                    NavDestination.SEARCH -> {
+                        SearchScreen(
+                            uiState = searchState,
+                            books = books,
+                            onQueryChange = viewModel::updateSearchQuery,
+                            onScopeChange = viewModel::updateSearchScope,
+                            onBookFilterChange = viewModel::updateSearchBookFilter,
+                            onResultClick = { hit ->
+                                viewModel.openChapter(
+                                    bookId = hit.bookId,
+                                    chapter = hit.chapter,
+                                    scrollToVerse = hit.verseNumber,
+                                    switchMode = hit.matchedMode
+                                )
+                                currentDest = NavDestination.READER
+                                readerChromeVisible = true
+                            }
+                        )
+                    }
+
+                    NavDestination.LIBRARY -> {
+                        LibraryScreen(
+                            bookmarks = bookmarks,
+                            history = history,
+                            settings = settings,
+                            effectiveGithubRepo = viewModel.effectiveGithubRepo(),
+                            updateState = updateState,
+                            onOpenBookmark = { bm ->
+                                val mode = runCatching { ReadingMode.valueOf(bm.readingMode) }.getOrNull()
+                                viewModel.openChapter(
+                                    bookId = bm.bookId,
+                                    chapter = bm.chapter,
+                                    scrollToVerse = bm.verse,
+                                    switchMode = mode
+                                )
+                                currentDest = NavDestination.READER
+                                readerChromeVisible = true
+                            },
+                            onDeleteBookmark = viewModel::removeBookmark,
+                            onOpenHistory = { entry ->
+                                viewModel.openChapter(entry.bookId, entry.chapter, scrollToVerse = entry.verse)
+                                currentDest = NavDestination.READER
+                                readerChromeVisible = true
+                            },
+                            onClearHistory = viewModel::clearHistory,
+                            onThemeChange = viewModel::setTheme,
+                            onFontChange = viewModel::setFontFamily,
+                            onFontSizeChange = viewModel::setFontSize,
+                            onLineHeightChange = viewModel::setLineHeight,
+                            onJustifyChange = viewModel::setJustify,
+                            onShowVerseNumbersChange = viewModel::setShowVerseNumbers,
+                            onKeepScreenOnChange = viewModel::setKeepScreenOn,
+                            onParallelVisibilityChange = viewModel::setParallelVisibility,
+                            onSaveGithubRepo = viewModel::setGithubRepoOverride,
+                            onAutoCheckUpdatesChange = viewModel::setAutoCheckUpdates,
+                            onCheckUpdates = viewModel::checkForUpdates,
+                            onDownloadUpdate = viewModel::downloadUpdate,
+                            onInstallApk = { file ->
+                                val launched = viewModel.updater.installApk(file)
+                                if (!launched) {
+                                    Toast.makeText(
+                                        context,
+                                        "Ενεργοποιήστε την άδεια εγκατάστασης από άγνωστες πηγές και πατήστε ξανά.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        )
+                    }
                 }
             }
 

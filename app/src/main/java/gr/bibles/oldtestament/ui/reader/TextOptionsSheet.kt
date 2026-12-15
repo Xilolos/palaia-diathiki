@@ -47,6 +47,7 @@ import gr.bibles.oldtestament.data.ReaderSettings
 import gr.bibles.oldtestament.data.ReadingFont
 import gr.bibles.oldtestament.data.ReadingMode
 import gr.bibles.oldtestament.data.ReadingTheme
+import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
@@ -124,7 +125,43 @@ fun TextOptionsContent(
             color = palette.ink
         )
 
-        // Theme Swatches: clean paper chips with label below
+        TextOptionsControls(
+            settings = settings,
+            showParallelControls = settings.readingMode == ReadingMode.PARALLEL,
+            onThemeChange = onThemeChange,
+            onFontChange = onFontChange,
+            onFontSizeChange = onFontSizeChange,
+            onLineHeightChange = onLineHeightChange,
+            onJustifyChange = onJustifyChange,
+            onShowVerseNumbersChange = onShowVerseNumbersChange,
+            onKeepScreenOnChange = onKeepScreenOnChange,
+            onParallelVisibilityChange = onParallelVisibilityChange
+        )
+    }
+}
+
+@Composable
+fun TextOptionsControls(
+    settings: ReaderSettings,
+    showParallelControls: Boolean,
+    onThemeChange: (ReadingTheme) -> Unit,
+    onFontChange: (ReadingFont) -> Unit,
+    onFontSizeChange: (Float) -> Unit,
+    onLineHeightChange: (Float) -> Unit,
+    onJustifyChange: (Boolean) -> Unit,
+    onShowVerseNumbersChange: (Boolean) -> Unit,
+    onKeepScreenOnChange: (Boolean) -> Unit,
+    onParallelVisibilityChange: (Boolean, Boolean, Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalReadingPalette.current
+    val haptics = rememberHaptics()
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        // Theme Swatches
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("Θέμα")
             Row(
@@ -138,7 +175,10 @@ fun TextOptionsContent(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable { onThemeChange(theme) },
+                            .clickable {
+                                if (!selected) haptics.tick()
+                                onThemeChange(theme)
+                            },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -176,7 +216,7 @@ fun TextOptionsContent(
             }
         }
 
-        // Font Family: unified tonal segmented track
+        // Font Family
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("Γραμματοσειρά")
             Surface(
@@ -196,7 +236,10 @@ fun TextOptionsContent(
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 42.dp)
                                 .clip(RoundedCornerShape(11.dp))
-                                .clickable { onFontChange(font) },
+                                .clickable {
+                                    if (!selected) haptics.tick()
+                                    onFontChange(font)
+                                },
                             shape = RoundedCornerShape(11.dp),
                             color = if (selected) palette.surfaceElevated else Color.Transparent,
                             shadowElevation = if (selected) 1.dp else 0.dp
@@ -217,7 +260,7 @@ fun TextOptionsContent(
             }
         }
 
-        // Font Size: smooth slider flanked by typographic A buttons
+        // Font Size
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -242,7 +285,10 @@ fun TextOptionsContent(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { onFontSizeChange((settings.fontSizeSp - 1f).coerceAtLeast(14f)) },
+                        .clickable {
+                            haptics.tick()
+                            onFontSizeChange((settings.fontSizeSp - 1f).coerceAtLeast(14f))
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -268,7 +314,10 @@ fun TextOptionsContent(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { onFontSizeChange((settings.fontSizeSp + 1f).coerceAtMost(28f)) },
+                        .clickable {
+                            haptics.tick()
+                            onFontSizeChange((settings.fontSizeSp + 1f).coerceAtMost(28f))
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -282,7 +331,7 @@ fun TextOptionsContent(
             }
         }
 
-        // Line Spacing: unified tonal segmented track
+        // Line Spacing
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("Διάστιχο")
             val presets = listOf(1.45f to "Στενό", 1.65f to "Άνετο", 1.85f to "Αραιό")
@@ -303,7 +352,10 @@ fun TextOptionsContent(
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 40.dp)
                                 .clip(RoundedCornerShape(11.dp))
-                                .clickable { onLineHeightChange(value) },
+                                .clickable {
+                                    if (!selected) haptics.tick()
+                                    onLineHeightChange(value)
+                                },
                             shape = RoundedCornerShape(11.dp),
                             color = if (selected) palette.surfaceElevated else Color.Transparent,
                             shadowElevation = if (selected) 1.dp else 0.dp
@@ -328,20 +380,29 @@ fun TextOptionsContent(
         OptionToggleRow(
             title = "Πλήρης στοίχιση (Justify)",
             checked = settings.textAlignJustify,
-            onCheckedChange = onJustifyChange
+            onCheckedChange = {
+                haptics.tick()
+                onJustifyChange(it)
+            }
         )
         OptionToggleRow(
             title = "Εμφάνιση αριθμών στίχων",
             checked = settings.showVerseNumbers,
-            onCheckedChange = onShowVerseNumbersChange
+            onCheckedChange = {
+                haptics.tick()
+                onShowVerseNumbersChange(it)
+            }
         )
         OptionToggleRow(
             title = "Διατήρηση οθόνης ανοιχτής",
             checked = settings.keepScreenOn,
-            onCheckedChange = onKeepScreenOnChange
+            onCheckedChange = {
+                haptics.tick()
+                onKeepScreenOnChange(it)
+            }
         )
 
-        if (settings.readingMode == ReadingMode.PARALLEL) {
+        if (showParallelControls) {
             HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SectionLabel("Κείμενα στην παράλληλη προβολή")
@@ -350,6 +411,7 @@ fun TextOptionsContent(
                     checked = settings.parallelShowOriginal,
                     onCheckedChange = { checked ->
                         if (checked || settings.parallelShowKolitsaras || settings.parallelShowTrempelas) {
+                            haptics.tick()
                             onParallelVisibilityChange(checked, settings.parallelShowKolitsaras, settings.parallelShowTrempelas)
                         }
                     }
@@ -359,6 +421,7 @@ fun TextOptionsContent(
                     checked = settings.parallelShowKolitsaras,
                     onCheckedChange = { checked ->
                         if (checked || settings.parallelShowOriginal || settings.parallelShowTrempelas) {
+                            haptics.tick()
                             onParallelVisibilityChange(settings.parallelShowOriginal, checked, settings.parallelShowTrempelas)
                         }
                     }
@@ -368,6 +431,7 @@ fun TextOptionsContent(
                     checked = settings.parallelShowTrempelas,
                     onCheckedChange = { checked ->
                         if (checked || settings.parallelShowOriginal || settings.parallelShowKolitsaras) {
+                            haptics.tick()
                             onParallelVisibilityChange(settings.parallelShowOriginal, settings.parallelShowKolitsaras, checked)
                         }
                     }

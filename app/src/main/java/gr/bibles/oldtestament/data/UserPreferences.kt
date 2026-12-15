@@ -28,6 +28,7 @@ data class ReaderSettings(
     val lastBookId: Int = 1,
     val lastChapter: Int = 1,
     val lastVerse: Int = 1,
+    val hasStartedReading: Boolean = false,
     val githubRepoOverride: String = "",
     val autoCheckUpdates: Boolean = true,
     val lastUpdateCheckMs: Long = 0L
@@ -50,6 +51,7 @@ class UserPreferences(private val context: Context) {
         val LAST_BOOK = intPreferencesKey("last_book_id")
         val LAST_CHAPTER = intPreferencesKey("last_chapter")
         val LAST_VERSE = intPreferencesKey("last_verse")
+        val HAS_STARTED_READING = booleanPreferencesKey("has_started_reading")
         val GITHUB_REPO = stringPreferencesKey("github_repo_override")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
@@ -74,6 +76,7 @@ class UserPreferences(private val context: Context) {
             lastBookId = prefs[Keys.LAST_BOOK] ?: 1,
             lastChapter = prefs[Keys.LAST_CHAPTER] ?: 1,
             lastVerse = prefs[Keys.LAST_VERSE] ?: 1,
+            hasStartedReading = prefs[Keys.HAS_STARTED_READING] ?: false,
             githubRepoOverride = prefs[Keys.GITHUB_REPO] ?: "",
             autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: true,
             lastUpdateCheckMs = prefs[Keys.LAST_UPDATE_CHECK_MS] ?: 0L
@@ -98,6 +101,10 @@ class UserPreferences(private val context: Context) {
         it[Keys.LAST_BOOK] = bookId
         it[Keys.LAST_CHAPTER] = chapter
         it[Keys.LAST_VERSE] = verse
+    }
+
+    suspend fun setHasStartedReading(started: Boolean) = update {
+        it[Keys.HAS_STARTED_READING] = started
     }
 
     suspend fun setGithubRepoOverride(repo: String) = update {

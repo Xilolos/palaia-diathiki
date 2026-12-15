@@ -114,7 +114,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             openChapter(
                 bookId = initial.lastBookId,
                 chapter = initial.lastChapter,
-                scrollToVerse = initial.lastVerse
+                scrollToVerse = initial.lastVerse,
+                recordHistory = false
             )
             maybeAutoCheckUpdates(initial)
         }
@@ -146,7 +147,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         bookId: Int,
         chapter: Int,
         scrollToVerse: Int? = null,
-        switchMode: ReadingMode? = null
+        switchMode: ReadingMode? = null,
+        recordHistory: Boolean = true
     ) {
         viewModelScope.launch {
             val bookList = _books.value.ifEmpty {
@@ -169,16 +171,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 verses = verses
             )
 
-            val savedVerse = scrollToVerse ?: 1
-            prefs.setLastPosition(book.id, safeChapter, savedVerse)
-            historyDao.upsert(
-                ReadingHistoryEntity(
-                    bookId = book.id,
-                    bookTitle = book.title,
-                    chapter = safeChapter,
-                    verse = savedVerse
+            if (recordHistory) {
+                val savedVerse = scrollToVerse ?: 1
+                prefs.setLastPosition(book.id, safeChapter, savedVerse)
+                prefs.setHasStartedReading(true)
+                historyDao.upsert(
+                    ReadingHistoryEntity(
+                        bookId = book.id,
+                        bookTitle = book.title,
+                        chapter = safeChapter,
+                        verse = savedVerse
+                    )
                 )
-            )
+            }
         }
     }
 

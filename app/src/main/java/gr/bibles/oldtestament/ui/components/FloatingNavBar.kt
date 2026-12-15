@@ -2,10 +2,11 @@ package gr.bibles.oldtestament.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
@@ -40,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -59,8 +59,8 @@ enum class NavDestination(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    READER("reader", "Ανάγνωση", Icons.Rounded.AutoStories, Icons.Outlined.AutoStories),
     BOOKS("books", "Βιβλία", Icons.AutoMirrored.Rounded.MenuBook, Icons.AutoMirrored.Outlined.MenuBook),
+    READER("reader", "Ανάγνωση", Icons.Rounded.AutoStories, Icons.Outlined.AutoStories),
     SEARCH("search", "Αναζήτηση", Icons.Rounded.Search, Icons.Outlined.Search),
     LIBRARY("library", "Βιβλιοθήκη", Icons.Rounded.Bookmark, Icons.Outlined.BookmarkBorder)
 }
@@ -73,17 +73,18 @@ fun FloatingNavBar(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalReadingPalette.current
+    val haptics = rememberHaptics()
 
     AnimatedVisibility(
         visible = visible,
         enter = slideInVertically(
             initialOffsetY = { it / 2 },
-            animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-        ) + fadeIn(),
+            animationSpec = tween(durationMillis = 220)
+        ) + fadeIn(tween(180)),
         exit = slideOutVertically(
             targetOffsetY = { it },
-            animationSpec = spring(stiffness = Spring.StiffnessMedium)
-        ) + fadeOut(),
+            animationSpec = tween(durationMillis = 180)
+        ) + fadeOut(tween(140)),
         modifier = modifier
     ) {
         Box(
@@ -105,12 +106,15 @@ fun FloatingNavBar(
                 ) {
                     NavDestination.entries.forEach { dest ->
                         val isSelected = dest == current
+                        // Interpolate alpha from highlightSurface.copy(alpha = 0f) to prevent dark-RGB flash
                         val bgColor by animateColorAsState(
-                            targetValue = if (isSelected) palette.highlightSurface else Color.Transparent,
+                            targetValue = if (isSelected) palette.highlightSurface else palette.highlightSurface.copy(alpha = 0f),
+                            animationSpec = tween(durationMillis = 180),
                             label = "navPillBg"
                         )
                         val contentColor by animateColorAsState(
                             targetValue = if (isSelected) palette.accent else palette.secondaryInk,
+                            animationSpec = tween(durationMillis = 180),
                             label = "navPillContent"
                         )
 
@@ -123,7 +127,12 @@ fun FloatingNavBar(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
                                     role = Role.Tab,
-                                    onClick = { onSelect(dest) }
+                                    onClick = {
+                                        if (!isSelected) {
+                                            haptics.tick()
+                                        }
+                                        onSelect(dest)
+                                    }
                                 )
                                 .padding(
                                     horizontal = if (isSelected) 16.dp else 14.dp,
@@ -138,7 +147,17 @@ fun FloatingNavBar(
                                 tint = contentColor,
                                 modifier = Modifier.size(21.dp)
                             )
-                            AnimatedVisibility(visible = isSelected) {
+                            AnimatedVisibility(
+                                visible = isSelected,
+                                enter = expandHorizontally(
+                                    animationSpec = tween(durationMillis = 220),
+                                    expandFrom = Alignment.Start
+                                ) + fadeIn(tween(durationMillis = 180)),
+                                exit = shrinkHorizontally(
+                                    animationSpec = tween(durationMillis = 180),
+                                    shrinkTowards = Alignment.Start
+                                ) + fadeOut(tween(durationMillis = 120))
+                            ) {
                                 Row {
                                     Spacer(Modifier.width(7.dp))
                                     Text(
@@ -171,7 +190,7 @@ private fun FloatingNavBarPreview() {
                 .padding(16.dp)
         ) {
             FloatingNavBar(
-                current = NavDestination.READER,
+                current = NavDestination.BOOKS,
                 visible = true,
                 onSelect = {}
             )
