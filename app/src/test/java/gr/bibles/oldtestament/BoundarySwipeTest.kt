@@ -4,15 +4,18 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -44,6 +47,10 @@ class BoundarySwipeTest {
             HorizontalPager(
                 state = outerState,
                 beyondViewportPageCount = 1,
+                flingBehavior = PagerDefaults.flingBehavior(
+                    state = outerState,
+                    snapPositionalThreshold = 0.25f
+                ),
                 modifier = Modifier.fillMaxSize()
             ) { outerPage ->
                 if (outerPage == 1) {
@@ -92,6 +99,42 @@ class BoundarySwipeTest {
         val (outerState, innerState) = setUpNestedPagers(initialInnerPage = 2)
 
         composeRule.onNodeWithTag("innerPager").performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+
+        assertEquals(2, outerState.currentPage)
+        assertEquals(2, innerState.currentPage)
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun atInnerStart_shortNaturalFlickRight_movesOuterToPreviousTab() {
+        val (outerState, innerState) = setUpNestedPagers(initialInnerPage = 0)
+
+        composeRule.onNodeWithTag("innerPager").performTouchInput {
+            swipe(
+                start = Offset(width * 0.25f, centerY),
+                end = Offset(width * 0.52f, centerY),
+                durationMillis = 120
+            )
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(0, outerState.currentPage)
+        assertEquals(0, innerState.currentPage)
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun atInnerEnd_shortNaturalFlickLeft_movesOuterToNextTab() {
+        val (outerState, innerState) = setUpNestedPagers(initialInnerPage = 2)
+
+        composeRule.onNodeWithTag("innerPager").performTouchInput {
+            swipe(
+                start = Offset(width * 0.75f, centerY),
+                end = Offset(width * 0.48f, centerY),
+                durationMillis = 120
+            )
+        }
         composeRule.waitForIdle()
 
         assertEquals(2, outerState.currentPage)

@@ -89,7 +89,7 @@ class BibleDatabase(private val context: Context) {
                         category = BookCategory.fromDbKey(cursor.getString(4)),
                         sortOrder = cursor.getInt(5),
                         chapterCount = cursor.getInt(6),
-                        introText = cursor.getString(7)
+                        introText = cleanIntroText(cursor.getString(7))
                     )
                 )
             }
@@ -209,5 +209,20 @@ class BibleDatabase(private val context: Context) {
         private const val DB_NAME = "old_testament.db"
         private const val COMPRESSED_DB_ASSET = "old_testament.db.gz"
         private const val EXPECTED_CONTENT_VERSION = 1
+
+        internal fun cleanIntroText(raw: String): String {
+            val trimmed = raw.trim()
+            if (trimmed.startsWith("Η ΓΕΝΕΣΙΣ")) return trimmed
+            if (trimmed.length >= 3 && trimmed[0].isLetter() && (trimmed[1] == ' ' || trimmed[1] == '\t')) {
+                var idx = 1
+                while (idx < trimmed.length && (trimmed[idx] == ' ' || trimmed[idx] == '\t')) {
+                    idx++
+                }
+                if (idx < trimmed.length && trimmed[idx].isLetter()) {
+                    return trimmed[0] + trimmed.substring(idx)
+                }
+            }
+            return trimmed
+        }
     }
 }

@@ -1,5 +1,6 @@
 package gr.bibles.oldtestament
 
+import gr.bibles.oldtestament.data.BibleDatabase
 import gr.bibles.oldtestament.data.GreekNormalizer
 import gr.bibles.oldtestament.data.SearchScope
 import gr.bibles.oldtestament.updater.AppUpdater
@@ -57,5 +58,29 @@ class GreekNormalizerTest {
         assertTrue(AppUpdater.isNewerVersion("1.2.0", "1.1.9"))
         assertFalse(AppUpdater.isNewerVersion("1.0.0", "1.0.0"))
         assertFalse(AppUpdater.isNewerVersion("0.9.9", "1.0.0"))
+    }
+
+    @Test
+    fun cleanIntroTextFixesDropCapSpacesWhileKeepingValidArticles() {
+        assertEquals(
+            "Τὸ δεύτερον βιβλίον τῆς Πεντατεύχου",
+            BibleDatabase.cleanIntroText("Τ ὸ δεύτερον βιβλίον τῆς Πεντατεύχου")
+        )
+        assertEquals(
+            "ΗΣΑΪΑΣ ὁ προφήτης",
+            BibleDatabase.cleanIntroText("Η ΣΑΪΑΣ ὁ προφήτης")
+        )
+        assertEquals(
+            "ΟΥΔΕΝΟΣ ἄλλου θεοπνεύστου βιβλίου",
+            BibleDatabase.cleanIntroText("Ο ΥΔΕΝΟΣ ἄλλου θεοπνεύστου βιβλίου")
+        )
+        assertEquals(
+            "ΤΟ ΒΙΒΛΙΟΝ τοῦτο",
+            BibleDatabase.cleanIntroText("Τ Ο ΒΙΒΛΙΟΝ τοῦτο")
+        )
+        assertEquals(
+            "Η ΓΕΝΕΣΙΣ καὶ τὰ τέσσαρα",
+            BibleDatabase.cleanIntroText("Η ΓΕΝΕΣΙΣ καὶ τὰ τέσσαρα")
+        )
     }
 }

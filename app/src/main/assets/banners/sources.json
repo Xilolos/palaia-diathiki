@@ -2,166 +2,265 @@
   "creation": {
     "file": "creation.webp",
     "title": "File:Angelsatmamre-trinity-rublev-1410.jpg",
-    "cached": true
+    "source_size": "1300x1619",
+    "output_size": "1200x630",
+    "size_kb": 253.0,
+    "edge_white": 0.05
   },
   "moses_bush": {
     "file": "moses_bush.webp",
     "title": "File:Moses & Bush Icon Sinai c12th century.jpg",
-    "cached": true
+    "source_size": "1116x1537",
+    "output_size": "1200x630",
+    "size_kb": 165.0,
+    "edge_white": 0.0
   },
   "aaron": {
     "file": "aaron.webp",
-    "title": "File:Aaron-icon.jpg",
-    "size_kb": 32.7
+    "title": "File:The High Priest Aaron - Google Art Project.jpg",
+    "source_size": "1654x4133",
+    "output_size": "1200x630",
+    "size_kb": 256.2,
+    "edge_white": 0.088
   },
   "moses": {
     "file": "moses.webp",
-    "title": "File:Moses-icon.jpg",
-    "size_kb": 31.2
+    "title": "File:Moses-Saint Vitale.jpg",
+    "source_size": "9388x12775",
+    "output_size": "1200x630",
+    "size_kb": 282.6,
+    "edge_white": 0.009
   },
   "joshua": {
     "file": "joshua.webp",
     "title": "File:Byzantine fresca from St-Lucas.jpg",
-    "cached": true
+    "source_size": "2160x3112",
+    "output_size": "1200x630",
+    "size_kb": 356.6,
+    "edge_white": 0.21
   },
   "gideon": {
     "file": "gideon.webp",
-    "title": "File:Gideon.jpg",
-    "size_kb": 21.6
+    "title": "File:Icon of Gideon (17th c., North Russia, priv. coll.).jpg",
+    "source_size": "2000x2902",
+    "output_size": "1200x630",
+    "size_kb": 319.3,
+    "edge_white": 0.0
   },
   "samuel": {
     "file": "samuel.webp",
-    "title": "File:Kirillo-Belozersky iconostasis 02. Nathan, Haggai, Samuel.jpg",
-    "size_kb": 81.7
+    "title": "File:Prophets02 (Kirillo-Belozersk) 4.jpg",
+    "source_size": "2216x1531",
+    "output_size": "1200x630",
+    "size_kb": 123.0,
+    "edge_white": 0.0
   },
   "david": {
     "file": "david.webp",
-    "title": "File:David-icon.jpg",
-    "size_kb": 40.7
+    "title": "File:Icône du Prophète David- Galerie Tretiakov.JPG",
+    "source_size": "3888x5184",
+    "output_size": "1200x630",
+    "size_kb": 210.2,
+    "edge_white": 0.0
   },
   "elijah": {
     "file": "elijah.webp",
-    "title": "File:Elijah.jpg",
-    "size_kb": 30.5
+    "title": "File:Iliya prorok ikona Pskov.jpg",
+    "source_size": "1400x1749",
+    "output_size": "1200x630",
+    "size_kb": 379.5,
+    "edge_white": 0.02
   },
   "temple_prophets": {
     "file": "temple_prophets.webp",
     "title": "File:Prophets01 (Ferapontov).jpg",
-    "size_kb": 82.2
+    "source_size": "4815x1754",
+    "output_size": "1200x630",
+    "size_kb": 228.6,
+    "edge_white": 0.009
   },
   "archangels": {
     "file": "archangels.webp",
     "title": "File:Archangels.JPG",
-    "size_kb": 104.0
+    "source_size": "1356x1652",
+    "output_size": "1200x630",
+    "size_kb": 276.8,
+    "edge_white": 0.053
   },
   "forefathers": {
     "file": "forefathers.webp",
     "title": "File:Week of the Holy Fathers.jpg",
-    "size_kb": 133.1
+    "source_size": "1795x2222",
+    "output_size": "1200x630",
+    "size_kb": 281.6,
+    "edge_white": 0.0
   },
   "maccabees": {
     "file": "maccabees.webp",
     "title": "File:Menaion icon (17 c., TsAK) - August.jpg",
-    "size_kb": 104.2
+    "source_size": "3317x4000",
+    "output_size": "1200x630",
+    "size_kb": 275.3,
+    "edge_white": 0.0
   },
   "patriarch": {
     "file": "patriarch.webp",
-    "title": "File:Zhdan Dementiyev 05 Abraham (1630).jpg",
-    "size_kb": 30.9
+    "title": "File:The Hospitality of Abraham - Google Art Project.jpg",
+    "source_size": "3046x1720",
+    "output_size": "1200x630",
+    "size_kb": 305.3,
+    "edge_white": 0.003
   },
   "solomon": {
     "file": "solomon.webp",
-    "title": "File:King-Solomon-Russian-icon.jpg",
-    "size_kb": 38.8
+    "title": "File:Virgin with David and Solomon (Annunciation Cathedral in Moscow).jpg",
+    "source_size": "1500x1354",
+    "output_size": "1200x630",
+    "size_kb": 229.4,
+    "edge_white": 0.006
   },
   "sophia": {
     "file": "sophia.webp",
     "title": "File:Holy Wisdom (16th c., Novgorod museum).jpg",
-    "size_kb": 77.0
+    "source_size": "1200x1644",
+    "output_size": "1200x630",
+    "size_kb": 214.3,
+    "edge_white": 0.0
   },
   "hosea": {
     "file": "hosea.webp",
-    "title": "File:Hosea.jpg",
-    "size_kb": 29.9
+    "title": "File:Спас на крови 127.jpg",
+    "source_size": "1536x2048",
+    "output_size": "1200x630",
+    "size_kb": 103.0,
+    "edge_white": 0.0
   },
   "amos": {
     "file": "amos.webp",
-    "title": "File:Amos-prophet.jpg",
-    "size_kb": 35.2
+    "title": "File:Menaion icon (17 c., TsAK) - June.jpg",
+    "source_size": "3034x4000",
+    "output_size": "1200x630",
+    "size_kb": 257.0,
+    "edge_white": 0.0
   },
   "micah": {
     "file": "micah.webp",
-    "title": "File:Micah prophet.jpg",
-    "size_kb": 32.9
+    "title": "File:Micah (Annunciation cathedral in Moscow).jpg",
+    "source_size": "1278x1500",
+    "output_size": "1200x630",
+    "size_kb": 324.7,
+    "edge_white": 0.0
   },
   "joel": {
     "file": "joel.webp",
-    "title": "File:Joel-prophet.jpg",
-    "size_kb": 36.2
+    "title": "File:Prophets from Ferapontov02 (Kirillo-Belozersk).jpg",
+    "source_size": "2285x1023",
+    "output_size": "1200x630",
+    "size_kb": 94.0,
+    "edge_white": 0.0
   },
   "obadiah": {
     "file": "obadiah.webp",
-    "title": "File:Obadiah (Овдий).jpg",
-    "size_kb": 36.2
+    "title": "File:Menaion icon (17 c., TsAK) - November.jpg",
+    "source_size": "3010x4000",
+    "output_size": "1200x630",
+    "size_kb": 253.1,
+    "edge_white": 0.0
   },
   "jonah": {
     "file": "jonah.webp",
-    "title": "File:Jonah.jpg",
-    "size_kb": 23.3
+    "title": "File:Joel and Jonah (1420s, Sergiev Posad).jpg",
+    "source_size": "1500x845",
+    "output_size": "1200x630",
+    "size_kb": 258.0,
+    "edge_white": 0.0
   },
   "nahum": {
     "file": "nahum.webp",
-    "title": "File:Nahum-prophet.jpg",
-    "size_kb": 33.4
+    "title": "File:Prophets02 (Kirillo-Belozersk) 1.jpg",
+    "source_size": "2196x1525",
+    "output_size": "1200x630",
+    "size_kb": 121.3,
+    "edge_white": 0.0
   },
   "habakkuk": {
     "file": "habakkuk.webp",
-    "title": "File:Habakkuk.jpg",
-    "size_kb": 43.2
+    "title": "File:Ezekiel and Habbakkuk (1420s. Sergiev Posad).jpg",
+    "source_size": "1500x841",
+    "output_size": "1200x630",
+    "size_kb": 210.8,
+    "edge_white": 0.0
   },
   "zephaniah": {
     "file": "zephaniah.webp",
-    "title": "File:Zephaniah.jpg",
-    "size_kb": 31.1
+    "title": "File:Zephaniah (GRM).jpg",
+    "source_size": "3072x2304",
+    "output_size": "1200x630",
+    "size_kb": 112.2,
+    "edge_white": 0.0
   },
   "haggai": {
     "file": "haggai.webp",
-    "title": "File:Haggai-prophet.jpg",
-    "size_kb": 33.3
+    "title": "File:Prophets02 (Kirillo-Belozersk) 2.jpg",
+    "source_size": "2286x1556",
+    "output_size": "1200x630",
+    "size_kb": 120.5,
+    "edge_white": 0.005
   },
   "zechariah": {
     "file": "zechariah.webp",
-    "title": "File:Пророк Захария (Кижи).jpg",
-    "size_kb": 37.5
+    "title": "File:Prophets from Ferapontov05 (Kirillo-Belozersk).jpg",
+    "source_size": "2707x796",
+    "output_size": "1200x630",
+    "size_kb": 94.9,
+    "edge_white": 0.0
   },
   "malachi": {
     "file": "malachi.webp",
-    "title": "File:Malachi.jpg",
-    "size_kb": 30.6
+    "title": "File:Menaion icon (17 c., TsAK) - January.jpg",
+    "source_size": "3086x4000",
+    "output_size": "1200x630",
+    "size_kb": 280.6,
+    "edge_white": 0.0
   },
   "isaiah": {
     "file": "isaiah.webp",
-    "title": "File:Isaiah.jpg",
-    "size_kb": 35.2
+    "title": "File:Icon of Isaiah (19th c, priv.coll.).jpg",
+    "source_size": "1921x2500",
+    "output_size": "1200x630",
+    "size_kb": 200.5,
+    "edge_white": 0.003
   },
   "jeremiah": {
     "file": "jeremiah.webp",
-    "title": "File:Jeremiah.jpg",
-    "size_kb": 21.8
+    "title": "File:Пророк Иеремия, Романовский Крестовоздвиженский собор, южная стена четверика, фреска Гурия Никитина.jpg",
+    "source_size": "2813x3059",
+    "output_size": "1200x630",
+    "size_kb": 184.9,
+    "edge_white": 0.004
   },
   "baruch": {
     "file": "baruch.webp",
-    "title": "File:Baruch and Jonah (16th c., Yaroslavl museum).jpg",
-    "size_kb": 24.1
+    "title": "File:Prophets02 (Kirillo-Belozersk) 3.jpg",
+    "source_size": "2504x1724",
+    "output_size": "1200x630",
+    "size_kb": 154.6,
+    "edge_white": 0.0
   },
   "ezekiel": {
     "file": "ezekiel.webp",
-    "title": "File:Ezekiel-icon.jpg",
-    "size_kb": 33.0
+    "title": "File:Novgorod School - The Prophet Hesekiel - NG.M.01772 - National Museum of Art, Architecture and Design.jpg",
+    "source_size": "2251x3000",
+    "output_size": "1200x630",
+    "size_kb": 253.3,
+    "edge_white": 0.114
   },
   "daniel": {
     "file": "daniel.webp",
-    "title": "File:Daniel-prophet.jpg",
-    "size_kb": 64.1
+    "title": "File:The Prophet Daniel -Tretyakov Gallery (1069).JPG",
+    "source_size": "3888x5184",
+    "output_size": "1200x630",
+    "size_kb": 172.3,
+    "edge_white": 0.14
   }
 }

@@ -5,15 +5,16 @@ import android.widget.Toast
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,6 +65,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import gr.bibles.oldtestament.data.Book
 import gr.bibles.oldtestament.data.ReadingMode
 import gr.bibles.oldtestament.ui.books.BookDetailScreen
 import gr.bibles.oldtestament.ui.books.BooksScreen
@@ -126,6 +129,10 @@ fun OldTestamentApp(
     val detailBook = remember(books, detailBookId) {
         detailBookId?.let { id -> books.firstOrNull { it.id == id } }
     }
+    var lastRenderedDetailBook by remember { mutableStateOf<Book?>(null) }
+    if (detailBook != null) {
+        lastRenderedDetailBook = detailBook
+    }
 
     fun animateToMainPage(targetPage: Int) {
         if (mainPagerState.currentPage == targetPage && !mainPagerState.isScrollInProgress) return
@@ -142,10 +149,23 @@ fun OldTestamentApp(
         }
     }
 
+    // Android 17 Predictive Back zoom-out state (BookDetailScreen & Main Tabs)
+    val predictiveCurve = remember { CubicBezierEasing(0.1f, 0.1f, 0f, 1f) }
+    val detailBackAnim = remember { Animatable(0f) }
+    val detailExitAnim = remember { Animatable(0f) }
+    var detailExitFromPredictive by remember { mutableStateOf(false) }
+    var detailBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+    var detailTouchDeltaY by remember { mutableFloatStateOf(0f) }
+
+    val mainBackAnim = remember { Animatable(0f) }
+    var mainBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+    var mainTouchDeltaY by remember { mutableFloatStateOf(0f) }
+
     fun navigateTo(dest: NavDestination) {
         if (dest == NavDestination.READER) {
             readerChromeVisible = true
         }
+        detailExitFromPredictive = false
         detailBookId = null
         if (dest != currentDest) {
             backStack = if (dest == NavDestination.BOOKS) {
@@ -156,16 +176,6 @@ fun OldTestamentApp(
         }
         animateToMainPage(dest.ordinal)
     }
-
-    // Android 17 Predictive Back zoom-out state (BookDetailScreen & Main Tabs)
-    val predictiveCurve = remember { CubicBezierEasing(0.1f, 0.1f, 0f, 1f) }
-    val detailBackAnim = remember { Animatable(0f) }
-    var detailBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
-    var detailTouchDeltaY by remember { mutableFloatStateOf(0f) }
-
-    val mainBackAnim = remember { Animatable(0f) }
-    var mainBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
-    var mainTouchDeltaY by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(mainPagerState) {
         var previousPage = mainPagerState.settledPage
@@ -195,7 +205,7 @@ fun OldTestamentApp(
             }
     }
 
-    // Predictive Back for main tabs (zoom out then swipe smoothly back to previous tab)
+    // Predictive Back for main tabs (zoom out then smoothly expand while gliding back to previous tab)
     PredictiveBackHandler(enabled = detailBook == null && (backStack.size > 1 || currentDest != NavDestination.BOOKS)) { progressFlow ->
         var startY = Float.NaN
         try {
@@ -205,8 +215,6 @@ fun OldTestamentApp(
                 mainTouchDeltaY = ((event.touchY - startY) / 22f).coerceIn(-12f, 12f)
                 mainBackAnim.snapTo(event.progress)
             }
-            mainBackAnim.snapTo(0f)
-            mainTouchDeltaY = 0f
             val targetDest = if (backStack.size > 1) {
                 backStack = backStack.dropLast(1)
                 backStack.last()
@@ -216,6 +224,13 @@ fun OldTestamentApp(
             }
             if (targetDest == NavDestination.READER) readerChromeVisible = true
             animateToMainPage(targetDest.ordinal)
+            scope.launch {
+                mainBackAnim.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing)
+                )
+                mainTouchDeltaY = 0f
+            }
         } catch (e: CancellationException) {
             scope.launch {
                 mainBackAnim.animateTo(0f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
@@ -225,7 +240,7 @@ fun OldTestamentApp(
         }
     }
 
-    // Predictive Back for Notion-style Book Detail Screen (live window zoom-out + corner morph)
+    // Predictive Back for Notion-style Book Detail Screen (live window zoom-out + seamless finish)
     PredictiveBackHandler(enabled = detailBook != null) { progressFlow ->
         var startY = Float.NaN
         try {
@@ -236,13 +251,18 @@ fun OldTestamentApp(
                 detailBackAnim.snapTo(event.progress)
             }
             haptics.tick()
+            detailExitFromPredictive = true
+            detailExitAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
+            )
             detailBookId = null
-            detailBackAnim.snapTo(0f)
-            detailTouchDeltaY = 0f
         } catch (e: CancellationException) {
             scope.launch {
                 detailBackAnim.animateTo(0f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
+                detailExitAnim.snapTo(0f)
                 detailTouchDeltaY = 0f
+                detailExitFromPredictive = false
             }
             throw e
         }
@@ -303,29 +323,39 @@ fun OldTestamentApp(
 
         val easedMainBack = predictiveCurve.transform(mainBackAnim.value.coerceIn(0f, 1f))
         val easedDetailBack = predictiveCurve.transform(detailBackAnim.value.coerceIn(0f, 1f))
+        val detailExitProgress = detailExitAnim.value.coerceIn(0f, 1f)
         val maxShiftPx = with(density) { 18.dp.toPx() }
         val maxDetailShiftPx = with(density) { 22.dp.toPx() }
+        val scrimProgress by animateFloatAsState(
+            targetValue = if (detailBook != null && !detailExitFromPredictive) 1f else 0f,
+            animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+            label = "detailScrimProgress"
+        )
+        val activeScrimAlpha = scrimProgress * (1f - maxOf(easedDetailBack, detailExitProgress))
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(if (palette.isDark) Color.Black else Color(0xFF1A1714))
         ) {
-            val mainScale = if (detailBook != null) {
-                0.95f + (0.05f * easedDetailBack)
-            } else {
-                1f - (0.10f * easedMainBack)
-            }
-            val mainCorner = if (detailBook != null) 0.dp else lerp(0.dp, 28.dp, easedMainBack)
-            val mainShiftX = if (detailBook != null) 0f else {
+            val showMainBackTransform = detailBook == null
+            val mainScale = if (showMainBackTransform) 1f - (0.10f * easedMainBack) else 1f
+            val mainCorner = if (showMainBackTransform) lerp(0.dp, 28.dp, easedMainBack) else 0.dp
+            val mainShiftX = if (showMainBackTransform) {
                 val dir = if (mainBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
                 dir * maxShiftPx * easedMainBack
+            } else {
+                0f
             }
-            val mainShiftY = if (detailBook != null) 0f else mainTouchDeltaY * easedMainBack
+            val mainShiftY = if (showMainBackTransform) mainTouchDeltaY * easedMainBack else 0f
 
             Surface(
                 shape = RoundedCornerShape(mainCorner),
-                shadowElevation = if (easedMainBack > 0.01f) lerp(0.dp, 16.dp, easedMainBack) else 0.dp,
+                shadowElevation = if (showMainBackTransform && easedMainBack > 0.01f) {
+                    lerp(0.dp, 16.dp, easedMainBack)
+                } else {
+                    0.dp
+                },
                 color = palette.background,
                 modifier = Modifier
                     .fillMaxSize()
@@ -341,6 +371,10 @@ fun OldTestamentApp(
                         state = mainPagerState,
                         beyondViewportPageCount = 1,
                         userScrollEnabled = detailBook == null,
+                        flingBehavior = PagerDefaults.flingBehavior(
+                            state = mainPagerState,
+                            snapPositionalThreshold = 0.25f
+                        ),
                         modifier = Modifier.fillMaxSize()
                     ) { page ->
                         when (destinations[page]) {
@@ -351,7 +385,15 @@ fun OldTestamentApp(
                                     currentChapter = readerState.currentChapter,
                                     showContinueReading = settings.hasStartedReading,
                                     onContinueReading = { navigateTo(NavDestination.READER) },
-                                    onOpenBookDetail = { bookId -> detailBookId = bookId }
+                                    onOpenBookDetail = { bookId ->
+                                        scope.launch {
+                                            detailBackAnim.snapTo(0f)
+                                            detailExitAnim.snapTo(0f)
+                                            detailTouchDeltaY = 0f
+                                            detailExitFromPredictive = false
+                                            detailBookId = bookId
+                                        }
+                                    }
                                 )
                             }
 
@@ -456,6 +498,14 @@ fun OldTestamentApp(
                         onSelect = { dest -> navigateTo(dest) },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
+
+                    if (activeScrimAlpha > 0.005f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.22f * activeScrimAlpha))
+                        )
+                    }
                 }
             }
 
@@ -463,25 +513,28 @@ fun OldTestamentApp(
             AnimatedVisibility(
                 visible = detailBook != null,
                 enter = slideInHorizontally(
-                    animationSpec = tween(durationMillis = 270, easing = FastOutSlowInEasing)
-                ) { it } + fadeIn(tween(180)),
-                exit = slideOutHorizontally(
-                    animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing)
-                ) { it / 2 } + scaleOut(
-                    targetScale = 0.88f,
-                    animationSpec = tween(durationMillis = 230)
-                ) + fadeOut(tween(180))
+                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+                ) { it } + fadeIn(tween(150)),
+                exit = if (detailExitFromPredictive) {
+                    ExitTransition.None
+                } else {
+                    slideOutHorizontally(
+                        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+                    ) { it } + fadeOut(tween(180))
+                }
             ) {
-                detailBook?.let { book ->
-                    val detailScale = 1f - (0.12f * easedDetailBack)
-                    val detailCorner = lerp(0.dp, 28.dp, easedDetailBack)
-                    val detailShiftX = (if (detailBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f) *
-                        maxDetailShiftPx * easedDetailBack
+                lastRenderedDetailBook?.let { book ->
+                    val detailScale = (1f - (0.12f * easedDetailBack)) * (1f - (0.08f * detailExitProgress))
+                    val detailCorner = lerp(0.dp, 28.dp, maxOf(easedDetailBack, detailExitProgress))
+                    val edgeDir = if (detailBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
+                    val exitShiftPx = with(density) { 48.dp.toPx() } * detailExitProgress
+                    val detailShiftX = edgeDir * ((maxDetailShiftPx * easedDetailBack) + exitShiftPx)
                     val detailShiftY = detailTouchDeltaY * easedDetailBack
+                    val detailAlpha = 1f - detailExitProgress
 
                     Surface(
                         shape = RoundedCornerShape(detailCorner),
-                        shadowElevation = lerp(0.dp, 18.dp, easedDetailBack),
+                        shadowElevation = lerp(0.dp, 18.dp, maxOf(easedDetailBack, detailExitProgress)),
                         color = palette.background,
                         modifier = Modifier
                             .fillMaxSize()
@@ -490,14 +543,19 @@ fun OldTestamentApp(
                                 scaleY = detailScale
                                 translationX = detailShiftX
                                 translationY = detailShiftY
+                                alpha = detailAlpha
                             }
                     ) {
                         BookDetailScreen(
                             book = book,
                             currentChapter = if (readerState.currentBook?.id == book.id) readerState.currentChapter else null,
-                            onBack = { detailBookId = null },
+                            onBack = {
+                                detailExitFromPredictive = false
+                                detailBookId = null
+                            },
                             onSelectChapter = { ch ->
                                 viewModel.openChapter(book.id, ch, scrollToVerse = 1)
+                                detailExitFromPredictive = false
                                 detailBookId = null
                                 navigateTo(NavDestination.READER)
                             }
