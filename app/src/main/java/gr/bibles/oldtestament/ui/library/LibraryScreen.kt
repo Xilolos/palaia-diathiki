@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +69,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gr.bibles.oldtestament.BuildConfig
+import gr.bibles.oldtestament.data.AccentOption
 import gr.bibles.oldtestament.data.BookmarkEntity
 import gr.bibles.oldtestament.data.ReaderSettings
 import gr.bibles.oldtestament.data.ReadingFont
@@ -75,6 +77,7 @@ import gr.bibles.oldtestament.data.ReadingHistoryEntity
 import gr.bibles.oldtestament.data.ReadingMode
 import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
+import gr.bibles.oldtestament.ui.components.rememberBoundarySwipeConnection
 import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.reader.TextOptionsControls
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
@@ -104,6 +107,9 @@ fun LibraryScreen(
     onOpenHistory: (ReadingHistoryEntity) -> Unit,
     onClearHistory: () -> Unit,
     onThemeChange: (ReadingTheme) -> Unit,
+    onFollowSystemThemeChange: (Boolean) -> Unit = {},
+    onAutoDarkThemeChange: (ReadingTheme) -> Unit = {},
+    onAccentOptionChange: (AccentOption) -> Unit = {},
     onFontChange: (ReadingFont) -> Unit,
     onFontSizeChange: (Float) -> Unit,
     onLineHeightChange: (Float) -> Unit,
@@ -116,6 +122,8 @@ fun LibraryScreen(
     onCheckUpdates: () -> Unit,
     onDownloadUpdate: (ReleaseInfo) -> Unit,
     onInstallApk: (File) -> Unit,
+    onSwipePrevTab: (() -> Unit)? = null,
+    onSwipeNextTab: (() -> Unit)? = null,
     initialTab: LibraryTab = LibraryTab.SAVED
 ) {
     val palette = LocalReadingPalette.current
@@ -177,11 +185,18 @@ fun LibraryScreen(
             )
         }
 
+        val boundarySwipe = rememberBoundarySwipeConnection(
+            pagerState = pagerState,
+            onSwipePrevTab = onSwipePrevTab,
+            onSwipeNextTab = onSwipeNextTab
+        )
+
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .nestedScroll(boundarySwipe)
         ) { page ->
             val tab = tabs[page]
             when (tab) {
@@ -411,6 +426,9 @@ fun LibraryScreen(
                                         settings = settings,
                                         showParallelControls = true,
                                         onThemeChange = onThemeChange,
+                                        onFollowSystemThemeChange = onFollowSystemThemeChange,
+                                        onAutoDarkThemeChange = onAutoDarkThemeChange,
+                                        onAccentOptionChange = onAccentOptionChange,
                                         onFontChange = onFontChange,
                                         onFontSizeChange = onFontSizeChange,
                                         onLineHeightChange = onLineHeightChange,

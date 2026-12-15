@@ -1,5 +1,6 @@
 package gr.bibles.oldtestament.ui.reader
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -19,12 +22,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,9 +45,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import gr.bibles.oldtestament.data.AccentOption
 import gr.bibles.oldtestament.data.ReaderSettings
 import gr.bibles.oldtestament.data.ReadingFont
 import gr.bibles.oldtestament.data.ReadingMode
@@ -54,6 +59,8 @@ import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
 import gr.bibles.oldtestament.ui.theme.OldTestamentTheme
+import gr.bibles.oldtestament.ui.theme.PaperPalette
+import gr.bibles.oldtestament.ui.theme.previewAccentColor
 import gr.bibles.oldtestament.ui.theme.toFontFamily
 import gr.bibles.oldtestament.ui.theme.toPalette
 import kotlin.math.roundToInt
@@ -64,6 +71,9 @@ fun TextOptionsSheet(
     settings: ReaderSettings,
     onDismiss: () -> Unit,
     onThemeChange: (ReadingTheme) -> Unit,
+    onFollowSystemThemeChange: (Boolean) -> Unit = {},
+    onAutoDarkThemeChange: (ReadingTheme) -> Unit = {},
+    onAccentOptionChange: (AccentOption) -> Unit = {},
     onFontChange: (ReadingFont) -> Unit,
     onFontSizeChange: (Float) -> Unit,
     onLineHeightChange: (Float) -> Unit,
@@ -89,6 +99,9 @@ fun TextOptionsSheet(
         TextOptionsContent(
             settings = settings,
             onThemeChange = onThemeChange,
+            onFollowSystemThemeChange = onFollowSystemThemeChange,
+            onAutoDarkThemeChange = onAutoDarkThemeChange,
+            onAccentOptionChange = onAccentOptionChange,
             onFontChange = onFontChange,
             onFontSizeChange = onFontSizeChange,
             onLineHeightChange = onLineHeightChange,
@@ -104,6 +117,9 @@ fun TextOptionsSheet(
 fun TextOptionsContent(
     settings: ReaderSettings,
     onThemeChange: (ReadingTheme) -> Unit,
+    onFollowSystemThemeChange: (Boolean) -> Unit = {},
+    onAutoDarkThemeChange: (ReadingTheme) -> Unit = {},
+    onAccentOptionChange: (AccentOption) -> Unit = {},
     onFontChange: (ReadingFont) -> Unit,
     onFontSizeChange: (Float) -> Unit,
     onLineHeightChange: (Float) -> Unit,
@@ -135,6 +151,9 @@ fun TextOptionsContent(
             settings = settings,
             showParallelControls = settings.readingMode == ReadingMode.PARALLEL,
             onThemeChange = onThemeChange,
+            onFollowSystemThemeChange = onFollowSystemThemeChange,
+            onAutoDarkThemeChange = onAutoDarkThemeChange,
+            onAccentOptionChange = onAccentOptionChange,
             onFontChange = onFontChange,
             onFontSizeChange = onFontSizeChange,
             onLineHeightChange = onLineHeightChange,
@@ -151,6 +170,9 @@ fun TextOptionsControls(
     settings: ReaderSettings,
     showParallelControls: Boolean,
     onThemeChange: (ReadingTheme) -> Unit,
+    onFollowSystemThemeChange: (Boolean) -> Unit = {},
+    onAutoDarkThemeChange: (ReadingTheme) -> Unit = {},
+    onAccentOptionChange: (AccentOption) -> Unit = {},
     onFontChange: (ReadingFont) -> Unit,
     onFontSizeChange: (Float) -> Unit,
     onLineHeightChange: (Float) -> Unit,
@@ -167,45 +189,110 @@ fun TextOptionsControls(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Theme Swatches
+        // Theme Swatches (hit box strictly on color swatch, not on label)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("Θέμα")
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Auto (Follow System) Swatch
+                val autoSelected = settings.followSystemTheme
+                val autoDarkPalette = settings.autoDarkTheme.toPalette()
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(
+                                width = if (autoSelected) 2.dp else 0.75.dp,
+                                color = if (autoSelected) palette.accent else palette.divider,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clickable {
+                                if (!autoSelected) haptics.tick()
+                                onFollowSystemThemeChange(true)
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .background(PaperPalette.background)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .background(autoDarkPalette.background)
+                            )
+                        }
+                        if (autoSelected) {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.accent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = "Αυτόματο",
+                                    tint = palette.onAccent,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = "Αυτόματο",
+                        fontFamily = InterFontFamily,
+                        fontSize = 10.5.sp,
+                        fontWeight = if (autoSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (autoSelected) palette.accent else palette.secondaryInk,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
                 ReadingTheme.entries.forEach { theme ->
                     val tp = theme.toPalette()
-                    val selected = settings.theme == theme
+                    val selected = !settings.followSystemTheme && settings.theme == theme
                     Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                if (!selected) haptics.tick()
-                                onThemeChange(theme)
-                            },
+                        modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(46.dp)
+                                .height(44.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(tp.background)
                                 .border(
                                     width = if (selected) 2.dp else 0.75.dp,
                                     color = if (selected) palette.accent else tp.divider,
                                     shape = RoundedCornerShape(12.dp)
-                                ),
+                                )
+                                .clickable {
+                                    if (!selected) haptics.tick()
+                                    onThemeChange(theme)
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             if (selected) {
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = theme.label,
-                                    tint = tp.accent,
+                                    tint = palette.accent,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -213,9 +300,124 @@ fun TextOptionsControls(
                         Text(
                             text = theme.label,
                             fontFamily = InterFontFamily,
-                            fontSize = 11.5.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) palette.accent else palette.secondaryInk
+                            color = if (selected) palette.accent else palette.secondaryInk,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            AnimatedVisibility(visible = settings.followSystemTheme) {
+                Column(
+                    modifier = Modifier.padding(top = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SectionLabel("Σκοτεινό θέμα (Αυτόματο)")
+                    val darkChoices = listOf(ReadingTheme.NIGHT, ReadingTheme.AMOLED)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = palette.surface,
+                        border = BorderStroke(0.5.dp, palette.divider),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            darkChoices.forEach { darkTheme ->
+                                val selected = settings.autoDarkTheme == darkTheme
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 38.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .clickable {
+                                            if (!selected) haptics.tick()
+                                            onAutoDarkThemeChange(darkTheme)
+                                        },
+                                    shape = RoundedCornerShape(11.dp),
+                                    color = if (selected) palette.surfaceElevated else Color.Transparent,
+                                    shadowElevation = if (selected) 1.dp else 0.dp
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            text = darkTheme.label,
+                                            fontFamily = InterFontFamily,
+                                            fontSize = 13.sp,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (selected) palette.ink else palette.secondaryInk
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Accent Color Swatches (Material 3 Dynamic + Presets, hit box strictly on circle)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("Χρώμα έμφασης")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                AccentOption.entries.forEach { option ->
+                    val swatchColor = previewAccentColor(option = option, isDark = palette.isDark)
+                    val selected = settings.accentOption == option
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(swatchColor)
+                                .border(
+                                    width = if (selected) 2.5.dp else 0.75.dp,
+                                    color = if (selected) palette.ink else palette.divider,
+                                    shape = CircleShape
+                                )
+                                .clickable {
+                                    if (!selected) haptics.tick()
+                                    onAccentOptionChange(option)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            when {
+                                selected -> Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = option.label,
+                                    tint = if (palette.isDark) Color(0xFF141416) else Color.White,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                option == AccentOption.DYNAMIC -> Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = option.label,
+                                    tint = if (palette.isDark) Color(0xFF141416) else Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = option.label,
+                            fontFamily = InterFontFamily,
+                            fontSize = 10.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) palette.accent else palette.secondaryInk,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -410,38 +612,49 @@ fun TextOptionsControls(
 
         if (showParallelControls) {
             HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionLabel("Κείμενα στην παράλληλη προβολή")
-                ParallelCheckRow(
-                    label = "Πρωτότυπο (Ο΄)",
-                    checked = settings.parallelShowOriginal,
-                    onCheckedChange = { checked ->
-                        if (checked || settings.parallelShowKolitsaras || settings.parallelShowTrempelas) {
-                            haptics.tick()
-                            onParallelVisibilityChange(checked, settings.parallelShowKolitsaras, settings.parallelShowTrempelas)
-                        }
-                    }
-                )
-                ParallelCheckRow(
-                    label = "Ερμηνεία Κολιτσάρα",
-                    checked = settings.parallelShowKolitsaras,
-                    onCheckedChange = { checked ->
-                        if (checked || settings.parallelShowOriginal || settings.parallelShowTrempelas) {
-                            haptics.tick()
-                            onParallelVisibilityChange(settings.parallelShowOriginal, checked, settings.parallelShowTrempelas)
-                        }
-                    }
-                )
-                ParallelCheckRow(
-                    label = "Ερμηνεία Τρεμπέλα",
-                    checked = settings.parallelShowTrempelas,
-                    onCheckedChange = { checked ->
-                        if (checked || settings.parallelShowOriginal || settings.parallelShowKolitsaras) {
-                            haptics.tick()
-                            onParallelVisibilityChange(settings.parallelShowOriginal, settings.parallelShowKolitsaras, checked)
-                        }
-                    }
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ParallelTogglePill(
+                        label = "Ο΄",
+                        selected = settings.parallelShowOriginal,
+                        onClick = {
+                            val next = !settings.parallelShowOriginal
+                            if (next || settings.parallelShowKolitsaras || settings.parallelShowTrempelas) {
+                                haptics.tick()
+                                onParallelVisibilityChange(next, settings.parallelShowKolitsaras, settings.parallelShowTrempelas)
+                            }
+                        },
+                        modifier = Modifier.weight(0.75f)
+                    )
+                    ParallelTogglePill(
+                        label = "Κολιτσάρας",
+                        selected = settings.parallelShowKolitsaras,
+                        onClick = {
+                            val next = !settings.parallelShowKolitsaras
+                            if (next || settings.parallelShowOriginal || settings.parallelShowTrempelas) {
+                                haptics.tick()
+                                onParallelVisibilityChange(settings.parallelShowOriginal, next, settings.parallelShowTrempelas)
+                            }
+                        },
+                        modifier = Modifier.weight(1.1f)
+                    )
+                    ParallelTogglePill(
+                        label = "Τρεμπέλας",
+                        selected = settings.parallelShowTrempelas,
+                        onClick = {
+                            val next = !settings.parallelShowTrempelas
+                            if (next || settings.parallelShowOriginal || settings.parallelShowKolitsaras) {
+                                haptics.tick()
+                                onParallelVisibilityChange(settings.parallelShowOriginal, settings.parallelShowKolitsaras, next)
+                            }
+                        },
+                        modifier = Modifier.weight(1.1f)
+                    )
+                }
             }
         }
     }
@@ -497,35 +710,50 @@ private fun OptionToggleRow(
 }
 
 @Composable
-private fun ParallelCheckRow(
+private fun ParallelTogglePill(
     label: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalReadingPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 44.dp)
-            .clickable { onCheckedChange(!checked) },
-        verticalAlignment = Alignment.CenterVertically
+    Surface(
+        modifier = modifier
+            .height(40.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        color = if (selected) palette.highlightSurface else palette.surface,
+        border = BorderStroke(
+            width = if (selected) 1.dp else 0.5.dp,
+            color = if (selected) palette.accent.copy(alpha = 0.45f) else palette.divider
+        )
     ) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = CheckboxDefaults.colors(
-                checkedColor = palette.accent,
-                checkmarkColor = palette.onAccent,
-                uncheckedColor = palette.secondaryInk
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(
+                text = label,
+                fontFamily = InterFontFamily,
+                fontSize = 12.5.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) palette.accent else palette.secondaryInk,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = label,
-            fontFamily = InterFontFamily,
-            fontSize = 14.sp,
-            color = palette.ink
-        )
+        }
     }
 }
 

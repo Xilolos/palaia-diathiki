@@ -5,6 +5,7 @@ import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import gr.bibles.oldtestament.BuildConfig
+import gr.bibles.oldtestament.data.AccentOption
 import gr.bibles.oldtestament.data.BibleDatabase
 import gr.bibles.oldtestament.data.Book
 import gr.bibles.oldtestament.data.BookmarkEntity
@@ -264,6 +265,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setReadingMode(mode: ReadingMode) = viewModelScope.launch { prefs.setReadingMode(mode) }
     fun setTheme(theme: ReadingTheme) = viewModelScope.launch { prefs.setTheme(theme) }
+    fun setFollowSystemTheme(follow: Boolean) = viewModelScope.launch { prefs.setFollowSystemTheme(follow) }
+    fun setAutoDarkTheme(theme: ReadingTheme) = viewModelScope.launch { prefs.setAutoDarkTheme(theme) }
+    fun setAccentOption(option: AccentOption) = viewModelScope.launch { prefs.setAccentOption(option) }
     fun setFontFamily(font: ReadingFont) = viewModelScope.launch { prefs.setFontFamily(font) }
     fun setFontSize(sizeSp: Float) = viewModelScope.launch { prefs.setFontSize(sizeSp) }
     fun setLineHeight(mult: Float) = viewModelScope.launch { prefs.setLineHeight(mult) }

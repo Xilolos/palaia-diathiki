@@ -1,8 +1,15 @@
 package gr.bibles.oldtestament.ui.theme
 
+import android.os.Build
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.LocalContext
+import gr.bibles.oldtestament.data.AccentOption
 import gr.bibles.oldtestament.data.ReadingTheme
 
 @Immutable
@@ -76,6 +83,50 @@ fun ReadingTheme.toPalette(): ReadingPalette = when (this) {
     ReadingTheme.SEPIA -> SepiaPalette
     ReadingTheme.NIGHT -> NightPalette
     ReadingTheme.AMOLED -> AmoledPalette
+}
+
+@Composable
+fun resolveReadingPalette(
+    readingTheme: ReadingTheme,
+    accentOption: AccentOption
+): ReadingPalette {
+    val base = readingTheme.toPalette()
+    if (accentOption == AccentOption.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val context = LocalContext.current
+        val dyn = if (base.isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        val accent = dyn.primary
+        val onAccent = dyn.onPrimary
+        val highlight = accent.copy(alpha = if (base.isDark) 0.22f else 0.14f)
+            .compositeOver(base.surfaceElevated)
+        return base.copy(
+            accent = accent,
+            onAccent = onAccent,
+            highlightSurface = highlight
+        )
+    }
+
+    if (accentOption == AccentOption.BURGUNDY || accentOption == AccentOption.DYNAMIC) {
+        return base
+    }
+
+    val accent = Color(if (base.isDark) accentOption.darkHex else accentOption.lightHex)
+    val onAccent = if (base.isDark) Color(0xFF141416) else Color.White
+    val highlight = accent.copy(alpha = if (base.isDark) 0.22f else 0.13f)
+        .compositeOver(base.surfaceElevated)
+    return base.copy(
+        accent = accent,
+        onAccent = onAccent,
+        highlightSurface = highlight
+    )
+}
+
+@Composable
+fun previewAccentColor(option: AccentOption, isDark: Boolean): Color {
+    if (option == AccentOption.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val context = LocalContext.current
+        return if (isDark) dynamicDarkColorScheme(context).primary else dynamicLightColorScheme(context).primary
+    }
+    return Color(if (isDark) option.darkHex else option.lightHex)
 }
 
 val LocalReadingPalette = staticCompositionLocalOf { PaperPalette }

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -113,8 +114,11 @@ fun OldTestamentApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(settings.theme) {
-        onThemeDarkChanged(settings.theme.isDark)
+    val isSystemDark = isSystemInDarkTheme()
+    val effectiveTheme = settings.resolveTheme(isSystemDark)
+
+    LaunchedEffect(effectiveTheme) {
+        onThemeDarkChanged(effectiveTheme.isDark)
     }
 
     LaunchedEffect(currentDest) {
@@ -123,7 +127,10 @@ fun OldTestamentApp(
         }
     }
 
-    OldTestamentTheme(readingTheme = settings.theme) {
+    OldTestamentTheme(
+        readingTheme = effectiveTheme,
+        accentOption = settings.accentOption
+    ) {
         val palette = LocalReadingPalette.current
 
         LaunchedEffect(palette.background) {
@@ -146,7 +153,8 @@ fun OldTestamentApp(
                         onSelectBookChapter = { bookId, ch ->
                             viewModel.openChapter(bookId, ch, scrollToVerse = 1)
                             navigateTo(NavDestination.READER)
-                        }
+                        },
+                        onSwipeNextTab = { navigateTo(NavDestination.READER) }
                     )
                 }
 
@@ -169,7 +177,9 @@ fun OldTestamentApp(
                         onToggleBookmark = viewModel::toggleBookmark,
                         onVisibleVerseChanged = viewModel::updateVisibleVerse,
                         onClearTargetScroll = viewModel::clearTargetScrollVerse,
-                        onOpenTextOptions = { showTextOptions = true }
+                        onOpenTextOptions = { showTextOptions = true },
+                        onSwipePrevTab = { navigateTo(NavDestination.BOOKS) },
+                        onSwipeNextTab = { navigateTo(NavDestination.SEARCH) }
                     )
                 }
 
@@ -188,7 +198,9 @@ fun OldTestamentApp(
                                 switchMode = hit.matchedMode
                             )
                             navigateTo(NavDestination.READER)
-                        }
+                        },
+                        onSwipePrevTab = { navigateTo(NavDestination.READER) },
+                        onSwipeNextTab = { navigateTo(NavDestination.LIBRARY) }
                     )
                 }
 
@@ -216,6 +228,9 @@ fun OldTestamentApp(
                         },
                         onClearHistory = viewModel::clearHistory,
                         onThemeChange = viewModel::setTheme,
+                        onFollowSystemThemeChange = viewModel::setFollowSystemTheme,
+                        onAutoDarkThemeChange = viewModel::setAutoDarkTheme,
+                        onAccentOptionChange = viewModel::setAccentOption,
                         onFontChange = viewModel::setFontFamily,
                         onFontSizeChange = viewModel::setFontSize,
                         onLineHeightChange = viewModel::setLineHeight,
@@ -236,7 +251,8 @@ fun OldTestamentApp(
                                     Toast.LENGTH_LONG
                                 ).show()
                             }
-                        }
+                        },
+                        onSwipePrevTab = { navigateTo(NavDestination.SEARCH) }
                     )
                 }
             }
@@ -254,6 +270,9 @@ fun OldTestamentApp(
                 settings = settings,
                 onDismiss = { showTextOptions = false },
                 onThemeChange = viewModel::setTheme,
+                onFollowSystemThemeChange = viewModel::setFollowSystemTheme,
+                onAutoDarkThemeChange = viewModel::setAutoDarkTheme,
+                onAccentOptionChange = viewModel::setAccentOption,
                 onFontChange = viewModel::setFontFamily,
                 onFontSizeChange = viewModel::setFontSize,
                 onLineHeightChange = viewModel::setLineHeight,

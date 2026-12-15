@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +64,7 @@ import gr.bibles.oldtestament.data.SearchScope
 import gr.bibles.oldtestament.ui.SearchUiState
 import gr.bibles.oldtestament.ui.components.EditorialSearchField
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
+import gr.bibles.oldtestament.ui.components.rememberBoundarySwipeConnection
 import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
@@ -78,7 +80,9 @@ fun SearchScreen(
     onQueryChange: (String) -> Unit,
     onScopeChange: (SearchScope) -> Unit,
     onBookFilterChange: (Int?) -> Unit,
-    onResultClick: (SearchResult) -> Unit
+    onResultClick: (SearchResult) -> Unit,
+    onSwipePrevTab: (() -> Unit)? = null,
+    onSwipeNextTab: (() -> Unit)? = null
 ) {
     val palette = LocalReadingPalette.current
     val haptics = rememberHaptics()
@@ -209,11 +213,18 @@ fun SearchScreen(
             }
         }
 
+        val boundarySwipe = rememberBoundarySwipeConnection(
+            pagerState = pagerState,
+            onSwipePrevTab = onSwipePrevTab,
+            onSwipeNextTab = onSwipeNextTab
+        )
+
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .nestedScroll(boundarySwipe)
         ) { page ->
             when {
                 uiState.query.trim().length < 2 -> {

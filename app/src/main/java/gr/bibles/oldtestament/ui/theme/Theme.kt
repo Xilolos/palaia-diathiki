@@ -5,14 +5,16 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import gr.bibles.oldtestament.data.AccentOption
 import gr.bibles.oldtestament.data.ReadingTheme
 
 @Composable
 fun OldTestamentTheme(
     readingTheme: ReadingTheme = ReadingTheme.PAPER,
+    accentOption: AccentOption = AccentOption.DYNAMIC,
     content: @Composable () -> Unit
 ) {
-    val palette = readingTheme.toPalette()
+    val palette = resolveReadingPalette(readingTheme, accentOption)
 
     val colorScheme = if (palette.isDark) {
         darkColorScheme(
@@ -21,6 +23,9 @@ fun OldTestamentTheme(
             primaryContainer = palette.highlightSurface,
             onPrimaryContainer = palette.ink,
             secondary = palette.secondaryInk,
+            secondaryContainer = palette.highlightSurface,
+            onSecondaryContainer = palette.ink,
+            tertiary = palette.accent,
             background = palette.background,
             onBackground = palette.ink,
             surface = palette.background,
@@ -42,6 +47,9 @@ fun OldTestamentTheme(
             primaryContainer = palette.highlightSurface,
             onPrimaryContainer = palette.ink,
             secondary = palette.secondaryInk,
+            secondaryContainer = palette.highlightSurface,
+            onSecondaryContainer = palette.ink,
+            tertiary = palette.accent,
             background = palette.background,
             onBackground = palette.ink,
             surface = palette.background,

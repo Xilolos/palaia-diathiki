@@ -114,6 +114,7 @@ import gr.bibles.oldtestament.ui.ReaderUiState
 import gr.bibles.oldtestament.ui.books.BookIntroDialog
 import gr.bibles.oldtestament.ui.books.ChapterPickerSheet
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
+import gr.bibles.oldtestament.ui.components.rememberBoundarySwipeConnection
 import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
@@ -143,7 +144,9 @@ fun ReaderScreen(
     onToggleBookmark: (Verse) -> Unit,
     onVisibleVerseChanged: (Int) -> Unit,
     onClearTargetScroll: () -> Unit,
-    onOpenTextOptions: () -> Unit
+    onOpenTextOptions: () -> Unit,
+    onSwipePrevTab: (() -> Unit)? = null,
+    onSwipeNextTab: (() -> Unit)? = null
 ) {
     val palette = LocalReadingPalette.current
     val haptics = rememberHaptics()
@@ -292,9 +295,17 @@ fun ReaderScreen(
                 .only(WindowInsetsSides.Horizontal)
                 .asPaddingValues()
 
+            val boundarySwipe = rememberBoundarySwipeConnection(
+                pagerState = pagerState,
+                onSwipePrevTab = onSwipePrevTab,
+                onSwipeNextTab = onSwipeNextTab
+            )
+
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(boundarySwipe)
             ) { page ->
                 val pageMode = modes[page]
                 val pageListState = listStates[page]

@@ -65,6 +65,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +78,7 @@ import gr.bibles.oldtestament.data.GreekNormalizer
 import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.ui.components.EditorialSearchField
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
+import gr.bibles.oldtestament.ui.components.rememberBoundarySwipeConnection
 import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
@@ -99,7 +101,9 @@ fun BooksScreen(
     currentChapter: Int,
     showContinueReading: Boolean,
     onContinueReading: () -> Unit,
-    onSelectBookChapter: (bookId: Int, chapter: Int) -> Unit
+    onSelectBookChapter: (bookId: Int, chapter: Int) -> Unit,
+    onSwipePrevTab: (() -> Unit)? = null,
+    onSwipeNextTab: (() -> Unit)? = null
 ) {
     val palette = LocalReadingPalette.current
     val haptics = rememberHaptics()
@@ -180,11 +184,18 @@ fun BooksScreen(
             modifier = Modifier.padding(horizontal = 8.dp)
         )
 
+        val boundarySwipe = rememberBoundarySwipeConnection(
+            pagerState = pagerState,
+            onSwipePrevTab = onSwipePrevTab,
+            onSwipeNextTab = onSwipeNextTab
+        )
+
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .nestedScroll(boundarySwipe)
         ) { page ->
             val tab = tabs[page]
             val tabBooks = remember(books, tab, normalizedQuery) {
@@ -304,10 +315,12 @@ fun BooksScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = book.category.label,
+                                    text = "${book.category.label} · ${book.author}",
                                     fontFamily = InterFontFamily,
                                     fontSize = 12.sp,
-                                    color = palette.secondaryInk
+                                    color = palette.secondaryInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
 

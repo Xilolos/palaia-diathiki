@@ -51,15 +51,16 @@ fun EditorialSearchField(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = palette.surface,
-        border = BorderStroke(0.5.dp, palette.divider)
+            .height(48.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = palette.surfaceElevated.copy(alpha = 0.96f),
+        border = BorderStroke(1.dp, palette.divider),
+        shadowElevation = if (palette.isDark) 8.dp else 4.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 6.dp),
+                .padding(start = 18.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(

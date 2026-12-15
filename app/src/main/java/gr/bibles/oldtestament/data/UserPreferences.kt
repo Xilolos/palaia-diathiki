@@ -15,6 +15,9 @@ private val Context.dataStore by preferencesDataStore(name = "reader_preferences
 
 data class ReaderSettings(
     val theme: ReadingTheme = ReadingTheme.PAPER,
+    val followSystemTheme: Boolean = false,
+    val autoDarkTheme: ReadingTheme = ReadingTheme.NIGHT,
+    val accentOption: AccentOption = AccentOption.DYNAMIC,
     val fontFamily: ReadingFont = ReadingFont.LITERATA,
     val fontSizeSp: Float = 18f,
     val lineHeightMultiplier: Float = 1.65f,
@@ -33,12 +36,26 @@ data class ReaderSettings(
     val autoCheckUpdates: Boolean = true,
     val lastUpdateCheckMs: Long = 0L,
     val dismissedUpdateTag: String = ""
-)
+) {
+    fun resolveTheme(systemIsDark: Boolean): ReadingTheme =
+        if (followSystemTheme) {
+            if (systemIsDark) {
+                if (autoDarkTheme.isDark) autoDarkTheme else ReadingTheme.NIGHT
+            } else {
+                ReadingTheme.PAPER
+            }
+        } else {
+            theme
+        }
+}
 
 class UserPreferences(private val context: Context) {
 
     private object Keys {
         val THEME = stringPreferencesKey("theme")
+        val FOLLOW_SYSTEM_THEME = booleanPreferencesKey("follow_system_theme")
+        val AUTO_DARK_THEME = stringPreferencesKey("auto_dark_theme")
+        val ACCENT_OPTION = stringPreferencesKey("accent_option")
         val FONT_FAMILY = stringPreferencesKey("font_family")
         val FONT_SIZE = floatPreferencesKey("font_size_sp")
         val LINE_HEIGHT = floatPreferencesKey("line_height_multiplier")
@@ -63,6 +80,13 @@ class UserPreferences(private val context: Context) {
         ReaderSettings(
             theme = prefs[Keys.THEME]?.let { runCatching { ReadingTheme.valueOf(it) }.getOrNull() }
                 ?: ReadingTheme.PAPER,
+            followSystemTheme = prefs[Keys.FOLLOW_SYSTEM_THEME] ?: false,
+            autoDarkTheme = prefs[Keys.AUTO_DARK_THEME]
+                ?.let { runCatching { ReadingTheme.valueOf(it) }.getOrNull() }
+                ?.takeIf { it.isDark }
+                ?: ReadingTheme.NIGHT,
+            accentOption = prefs[Keys.ACCENT_OPTION]?.let { runCatching { AccentOption.valueOf(it) }.getOrNull() }
+                ?: AccentOption.DYNAMIC,
             fontFamily = prefs[Keys.FONT_FAMILY]?.let { runCatching { ReadingFont.valueOf(it) }.getOrNull() }
                 ?: ReadingFont.LITERATA,
             fontSizeSp = (prefs[Keys.FONT_SIZE] ?: 18f).coerceIn(14f, 28f),
@@ -86,7 +110,24 @@ class UserPreferences(private val context: Context) {
         )
     }
 
-    suspend fun setTheme(theme: ReadingTheme) = update { it[Keys.THEME] = theme.name }
+    suspend fun setTheme(theme: ReadingTheme) = update {
+        it[Keys.THEME] = theme.name
+        it[Keys.FOLLOW_SYSTEM_THEME] = false
+    }
+
+    suspend fun setFollowSystemTheme(follow: Boolean) = update {
+        it[Keys.FOLLOW_SYSTEM_THEME] = follow
+    }
+
+    suspend fun setAutoDarkTheme(theme: ReadingTheme) = update {
+        if (theme.isDark) {
+            it[Keys.AUTO_DARK_THEME] = theme.name
+        }
+    }
+
+    suspend fun setAccentOption(option: AccentOption) = update {
+        it[Keys.ACCENT_OPTION] = option.name
+    }
     suspend fun setFontFamily(font: ReadingFont) = update { it[Keys.FONT_FAMILY] = font.name }
     suspend fun setFontSize(sizeSp: Float) = update { it[Keys.FONT_SIZE] = sizeSp.coerceIn(14f, 28f) }
     suspend fun setLineHeight(mult: Float) = update { it[Keys.LINE_HEIGHT] = mult.coerceIn(1.35f, 2.0f) }

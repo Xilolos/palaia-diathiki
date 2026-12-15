@@ -32,6 +32,15 @@ enum class ReadingTheme(val label: String, val isDark: Boolean) {
     AMOLED("AMOLED", true)
 }
 
+enum class AccentOption(val label: String, val lightHex: Long, val darkHex: Long) {
+    DYNAMIC("Σύστημα", 0xFF8C2D2DL, 0xFFD98272L),
+    BURGUNDY("Βυσσινί", 0xFF8C2D2DL, 0xFFD98272L),
+    SAPPHIRE("Μπλε", 0xFF28558AL, 0xFF7DA8E8L),
+    OLIVE("Ελιά", 0xFF396444L, 0xFF82BA8EL),
+    OCHRE("Ώχρα", 0xFF945916L, 0xFFE3A857L),
+    PLUM("Μωβ", 0xFF6B3C7AL, 0xFFC596D6L)
+}
+
 enum class ReadingFont(val label: String) {
     LITERATA("Literata"),
     GENTIUM("Gentium Plus"),
@@ -47,7 +56,67 @@ data class Book(
     val sortOrder: Int,
     val chapterCount: Int,
     val introText: String
-)
+) {
+    val author: String
+        get() = BookAuthors.authorFor(slug)
+}
+
+private object BookAuthors {
+    private val bySlug = mapOf(
+        "genesis" to "Μωυσής",
+        "exodos" to "Μωυσής",
+        "leyitikon" to "Μωυσής",
+        "arithmoi" to "Μωυσής",
+        "deyteronomion" to "Μωυσής",
+        "ihsoys" to "Ιησούς του Ναυή",
+        "kritai" to "Σαμουήλ",
+        "royth" to "Σαμουήλ",
+        "basileion-1" to "Σαμουήλ, Νάθαν & Γαδ",
+        "basileion-2" to "Νάθαν & Γαδ",
+        "basileion-3" to "Ιερεμίας",
+        "basileion-4" to "Ιερεμίας",
+        "paraleipomenon-1" to "Έσδρας",
+        "paraleipomenon-2" to "Έσδρας",
+        "esdras-1" to "Έσδρας",
+        "esdras-2" to "Έσδρας",
+        "neemias" to "Νεεμίας",
+        "tobit" to "Άγνωστος",
+        "ioydith" to "Άγνωστος",
+        "esthir" to "Μαρδοχαίος",
+        "makkabaion-1" to "Άγνωστος",
+        "makkabaion-2" to "Ιάσων Κυρηναίος (επιτομή)",
+        "makkabaion-3" to "Άγνωστος",
+        "makkabaion-4" to "Άγνωστος",
+        "psalmoi" to "Δαβίδ κ.ά.",
+        "iob" to "Μωυσής / Άγνωστος",
+        "paroimiai" to "Σολομών κ.ά.",
+        "ekklisiastis" to "Σολομών",
+        "asma" to "Σολομών",
+        "sofia" to "Σολομών (παράδοση)",
+        "seirax" to "Ιησούς υιός Σειράχ",
+        "osie" to "Προφήτης Ωσηέ",
+        "amos" to "Προφήτης Αμώς",
+        "mixaias" to "Προφήτης Μιχαίας",
+        "ioil" to "Προφήτης Ιωήλ",
+        "obdioy" to "Προφήτης Οβδιού",
+        "ionas" to "Προφήτης Ιωνάς",
+        "naoym" to "Προφήτης Ναούμ",
+        "ambakoym" to "Προφήτης Αμβακούμ",
+        "sofonias" to "Προφήτης Σοφονίας",
+        "aggaios" to "Προφήτης Αγγαίος",
+        "zaxarias" to "Προφήτης Ζαχαρίας",
+        "malaxias" to "Προφήτης Μαλαχίας",
+        "isaias" to "Προφήτης Ησαΐας",
+        "ieremias" to "Προφήτης Ιερεμίας",
+        "baroyx" to "Βαρούχ",
+        "thrinoi" to "Προφήτης Ιερεμίας",
+        "epistoli" to "Προφήτης Ιερεμίας",
+        "iezekiil" to "Προφήτης Ιεζεκιήλ",
+        "daniil" to "Προφήτης Δανιήλ"
+    )
+
+    fun authorFor(slug: String): String = bySlug[slug] ?: "Άγνωστος"
+}
 
 data class Verse(
     val id: Int,
