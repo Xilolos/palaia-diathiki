@@ -105,6 +105,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gr.bibles.oldtestament.data.Book
 import gr.bibles.oldtestament.data.BookCategory
+import gr.bibles.oldtestament.data.GreekNormalizer
 import gr.bibles.oldtestament.data.ReaderSettings
 import gr.bibles.oldtestament.data.ReadingMode
 import gr.bibles.oldtestament.data.ReadingTheme
@@ -340,7 +341,7 @@ fun ReaderScreen(
                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Text(
-                                    text = book?.category?.label?.uppercase() ?: "",
+                                    text = book?.let { GreekNormalizer.toGreekUppercase(it.category.label) } ?: "",
                                     fontFamily = InterFontFamily,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -351,7 +352,7 @@ fun ReaderScreen(
                                     text = if (book != null) {
                                         if (book.chapterCount == 1) book.title else "${book.title} · Κεφάλαιο ${uiState.currentChapter}"
                                     } else "",
-                                    fontFamily = LiterataFontFamily,
+                                    fontFamily = settings.fontFamily.toFontFamily(),
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = if (isLandscape) 23.sp else 26.sp,
                                     lineHeight = if (isLandscape) 29.sp else 32.sp,
@@ -364,7 +365,11 @@ fun ReaderScreen(
                                         horizontalArrangement = Arrangement.spacedBy(24.dp)
                                     ) {
                                         Text(
-                                            text = if (pageMode == ReadingMode.PARALLEL) "ΕΡΜΗΝΕΙΕΣ" else pageMode.label.uppercase(),
+                                            text = if (pageMode == ReadingMode.PARALLEL) {
+                                                "ΕΡΜΗΝΕΙΕΣ"
+                                            } else {
+                                                GreekNormalizer.toGreekUppercase(pageMode.label)
+                                            },
                                             fontFamily = InterFontFamily,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
@@ -413,8 +418,14 @@ fun ReaderScreen(
                             ChapterFooterNav(
                                 hasPrevious = hasPreviousChapter,
                                 hasNext = hasNextChapter,
-                                onPrevious = onPreviousChapter,
-                                onNext = onNextChapter
+                                onPrevious = {
+                                    haptics.tick()
+                                    onPreviousChapter()
+                                },
+                                onNext = {
+                                    haptics.tick()
+                                    onNextChapter()
+                                }
                             )
                         }
                     }
@@ -440,6 +451,7 @@ fun ReaderScreen(
                 readingMode = activeMode,
                 isLandscape = isLandscape,
                 onBookChapterClick = {
+                    haptics.tick()
                     val book = uiState.currentBook
                     if (book != null && book.chapterCount > 1) {
                         showChapterPicker = true
@@ -448,9 +460,13 @@ fun ReaderScreen(
                     }
                 },
                 onOpenIntro = {
+                    haptics.tick()
                     showBookIntro = true
                 },
-                onOpenTextOptions = onOpenTextOptions,
+                onOpenTextOptions = {
+                    haptics.tick()
+                    onOpenTextOptions()
+                },
                 onSelectMode = { mode ->
                     lastProgrammaticPage = mode.ordinal
                     scope.launch {
@@ -572,9 +588,9 @@ private fun ReaderTopChrome(
                             text = if (book != null) {
                                 if (book.chapterCount == 1) book.shortTitle else "${book.shortTitle} $chapter"
                             } else "Παλαιά Διαθήκη",
-                            fontFamily = LiterataFontFamily,
+                            fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 17.sp,
+                            fontSize = 16.5.sp,
                             color = palette.ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -620,9 +636,9 @@ private fun ReaderTopChrome(
                         ) {
                             Text(
                                 text = "Αα",
-                                fontFamily = LiterataFontFamily,
+                                fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.5.sp,
+                                fontSize = 16.sp,
                                 color = palette.ink
                             )
                         }
@@ -653,9 +669,9 @@ private fun ReaderTopChrome(
                             text = if (book != null) {
                                 if (book.chapterCount == 1) book.shortTitle else "${book.shortTitle} $chapter"
                             } else "Παλαιά Διαθήκη",
-                            fontFamily = LiterataFontFamily,
+                            fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 18.sp,
+                            fontSize = 17.5.sp,
                             color = palette.ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -692,9 +708,9 @@ private fun ReaderTopChrome(
                         ) {
                             Text(
                                 text = "Αα",
-                                fontFamily = LiterataFontFamily,
+                                fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.5.sp,
+                                fontSize = 16.sp,
                                 color = palette.ink
                             )
                         }
@@ -1165,9 +1181,9 @@ private fun VerseActionSheet(
             ) {
                 Text(
                     text = "$bookTitle ${verse.chapter}:${verse.verseNumber}",
-                    fontFamily = LiterataFontFamily,
+                    fontFamily = InterFontFamily,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 19.sp,
+                    fontSize = 18.sp,
                     color = palette.ink
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1287,9 +1303,9 @@ private fun QuickBookSelectorSheet(
         ) {
             Text(
                 text = "Επιλογή βιβλίου",
-                fontFamily = LiterataFontFamily,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 19.sp,
+                fontSize = 18.sp,
                 color = palette.ink
             )
             Spacer(Modifier.height(12.dp))
@@ -1311,9 +1327,9 @@ private fun QuickBookSelectorSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${b.sortOrder}. ${b.title}",
-                            fontFamily = LiterataFontFamily,
-                            fontSize = 16.sp,
+                            text = if (b.isAppendix) "Παράρτημα · ${b.title}" else "${b.sortOrder}. ${b.title}",
+                            fontFamily = InterFontFamily,
+                            fontSize = 15.5.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (selected) palette.accent else palette.ink
                         )

@@ -59,7 +59,8 @@ class ScreenVisualAuditTest {
         Book(3, "leyitikon", "Λευϊτικόν", "Λευϊτικόν", BookCategory.HISTORICAL, 3, 27, ""),
         Book(25, "psalmoi", "Ψαλμοί", "Ψαλμοί", BookCategory.POETIC, 25, 151, "Εισαγωγή..."),
         Book(27, "paroimiai", "Παροιμίαι Σολομῶντος", "Παροιμίαι", BookCategory.POETIC, 27, 31, "Εισαγωγή..."),
-        Book(44, "isaias", "Ἠσαΐας", "Ησαΐας", BookCategory.PROPHETIC, 44, 66, "Εισαγωγή...")
+        Book(44, "isaias", "Ἠσαΐας", "Ησαΐας", BookCategory.PROPHETIC, 44, 66, "Εισαγωγή..."),
+        Book(24, "makkabaion-4", "Μακκαβαίων Δ΄", "Μακκαβαίων Δ΄", BookCategory.APPENDIX, 50, 18, "Εισαγωγή...")
     )
 
     private val sampleVerses = listOf(

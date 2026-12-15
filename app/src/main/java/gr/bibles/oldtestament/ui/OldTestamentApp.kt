@@ -80,7 +80,6 @@ import gr.bibles.oldtestament.ui.reader.ReaderScreen
 import gr.bibles.oldtestament.ui.reader.TextOptionsSheet
 import gr.bibles.oldtestament.ui.search.SearchScreen
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
-import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
 import gr.bibles.oldtestament.ui.theme.OldTestamentTheme
 import gr.bibles.oldtestament.updater.UpdateInstallBus
@@ -619,9 +618,9 @@ fun OldTestamentApp(
                 title = {
                     Text(
                         text = "Νέα έκδοση ${release.tagName}",
-                        fontFamily = LiterataFontFamily,
+                        fontFamily = InterFontFamily,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 19.sp
+                        fontSize = 18.sp
                     )
                 },
                 text = {

@@ -18,12 +18,6 @@ val LiterataFontFamily = FontFamily(
     Font(R.font.literata_bold, FontWeight.Bold)
 )
 
-val GentiumPlusFontFamily = FontFamily(
-    Font(R.font.gentium_plus_regular, FontWeight.Normal),
-    Font(R.font.gentium_plus_italic, FontWeight.Normal, FontStyle.Italic),
-    Font(R.font.gentium_plus_bold, FontWeight.Bold)
-)
-
 val InterFontFamily = FontFamily(
     Font(R.font.inter_regular, FontWeight.Normal),
     Font(R.font.inter_medium, FontWeight.Medium),
@@ -33,19 +27,18 @@ val InterFontFamily = FontFamily(
 
 fun ReadingFont.toFontFamily(): FontFamily = when (this) {
     ReadingFont.LITERATA -> LiterataFontFamily
-    ReadingFont.GENTIUM -> GentiumPlusFontFamily
     ReadingFont.INTER -> InterFontFamily
 }
 
 val AppTypography = Typography(
     headlineLarge = TextStyle(
-        fontFamily = LiterataFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 26.sp,
         lineHeight = 32.sp
     ),
     headlineSmall = TextStyle(
-        fontFamily = LiterataFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 21.sp,
         lineHeight = 28.sp

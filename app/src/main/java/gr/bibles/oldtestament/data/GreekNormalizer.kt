@@ -1,6 +1,7 @@
 package gr.bibles.oldtestament.data
 
 import java.text.Normalizer
+import java.util.Locale
 
 object GreekNormalizer {
     private val COMBINING_MARKS_REGEX = Regex("\\p{Mn}+")
@@ -19,6 +20,22 @@ object GreekNormalizer {
         val lower = stripped.lowercase().replace('ς', 'σ')
         val cleaned = NON_ALNUM_REGEX.replace(lower, " ")
         return MULTI_SPACE_REGEX.replace(cleaned, " ").trim()
+    }
+
+    /**
+     * Converts Greek strings to uppercase without tonic accents (e.g. "Ιστορικά" -> "ΙΣΤΟΡΙΚΑ")
+     * while preserving diaeresis (¨).
+     */
+    fun toGreekUppercase(text: String): String {
+        val nfd = Normalizer.normalize(text, Normalizer.Form.NFD)
+        val sb = StringBuilder(nfd.length)
+        for (ch in nfd) {
+            if (ch == '\u0308' || Character.getType(ch) != Character.NON_SPACING_MARK.toInt()) {
+                sb.append(ch)
+            }
+        }
+        return Normalizer.normalize(sb.toString(), Normalizer.Form.NFC)
+            .uppercase(Locale("el", "GR"))
     }
 
     fun tokenize(input: String): List<String> =

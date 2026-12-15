@@ -80,13 +80,19 @@ class BibleDatabase(private val context: Context) {
             null
         ).use { cursor ->
             while (cursor.moveToNext()) {
+                val slug = cursor.getString(1)
+                val category = if (slug == "makkabaion-4") {
+                    BookCategory.APPENDIX
+                } else {
+                    BookCategory.fromDbKey(cursor.getString(4))
+                }
                 list.add(
                     Book(
                         id = cursor.getInt(0),
-                        slug = cursor.getString(1),
+                        slug = slug,
                         title = cursor.getString(2),
                         shortTitle = cursor.getString(3),
-                        category = BookCategory.fromDbKey(cursor.getString(4)),
+                        category = category,
                         sortOrder = cursor.getInt(5),
                         chapterCount = cursor.getInt(6),
                         introText = cleanIntroText(cursor.getString(7))
@@ -94,7 +100,12 @@ class BibleDatabase(private val context: Context) {
                 )
             }
         }
-        list
+        val (appendix, canonical) = list.partition { it.isAppendix }
+        val reorderedCanonical = canonical.mapIndexed { idx, book -> book.copy(sortOrder = idx + 1) }
+        val reorderedAppendix = appendix.mapIndexed { idx, book ->
+            book.copy(sortOrder = reorderedCanonical.size + idx + 1)
+        }
+        reorderedCanonical + reorderedAppendix
     }
 
     suspend fun getChapterVerses(bookId: Int, chapter: Int): List<Verse> = withContext(Dispatchers.IO) {

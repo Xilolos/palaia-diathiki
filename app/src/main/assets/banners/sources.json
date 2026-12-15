@@ -47,13 +47,35 @@
     "size_kb": 319.3,
     "edge_white": 0.0
   },
+  "ruth": {
+    "file": "ruth.webp",
+    "title": "File:Ruth IMG 28111.JPG",
+    "source_size": "1196x1369",
+    "output_size": "1200x630",
+    "size_kb": 64.9,
+    "edge_white": 0.0,
+    "region": [
+      0.06,
+      0.05,
+      0.94,
+      0.75
+    ],
+    "crop_y_override": null
+  },
   "samuel": {
     "file": "samuel.webp",
-    "title": "File:Prophets02 (Kirillo-Belozersk) 4.jpg",
-    "source_size": "2216x1531",
+    "title": "File:Psautier de Paris, Zalving van David.jpg",
+    "source_size": "3792x4122",
     "output_size": "1200x630",
-    "size_kb": 123.0,
-    "edge_white": 0.0
+    "size_kb": 157.8,
+    "edge_white": 0.0,
+    "region": [
+      0.04,
+      0.06,
+      0.96,
+      0.78
+    ],
+    "crop_y_override": null
   },
   "david": {
     "file": "david.webp",
@@ -71,45 +93,110 @@
     "size_kb": 379.5,
     "edge_white": 0.02
   },
-  "temple_prophets": {
-    "file": "temple_prophets.webp",
-    "title": "File:Prophets01 (Ferapontov).jpg",
-    "source_size": "4815x1754",
+  "elijah_chariot": {
+    "file": "elijah_chariot.webp",
+    "title": "File:Абраз \"Вогненнае ўзыходжанне прарока Іллі\".JPG",
+    "source_size": "2068x2375",
     "output_size": "1200x630",
-    "size_kb": 228.6,
-    "edge_white": 0.009
+    "size_kb": 68.1,
+    "edge_white": 0.0,
+    "region": [
+      0.04,
+      0.08,
+      0.96,
+      0.62
+    ],
+    "crop_y_override": null
   },
-  "archangels": {
-    "file": "archangels.webp",
-    "title": "File:Archangels.JPG",
-    "source_size": "1356x1652",
+  "ezra": {
+    "file": "ezra.webp",
+    "title": "File:FlorenceBaptistery Ezra.png",
+    "source_size": "1304x816",
     "output_size": "1200x630",
-    "size_kb": 276.8,
-    "edge_white": 0.053
+    "size_kb": 86.0,
+    "edge_white": 0.001,
+    "region": null,
+    "crop_y_override": 0.12
   },
-  "forefathers": {
-    "file": "forefathers.webp",
-    "title": "File:Week of the Holy Fathers.jpg",
-    "source_size": "1795x2222",
+  "nehemiah": {
+    "file": "nehemiah.webp",
+    "title": "File:FlorenceBaptistery Nehemiah.png",
+    "source_size": "1248x832",
     "output_size": "1200x630",
-    "size_kb": 281.6,
-    "edge_white": 0.0
+    "size_kb": 82.1,
+    "edge_white": 0.0,
+    "region": null,
+    "crop_y_override": 0.12
+  },
+  "tobit": {
+    "file": "tobit.webp",
+    "title": "File:Angelo Puccinelli Tobit Blessing His Son, Tobias, Accompanied by Archangel Raphael, 1390s, Philbrook Museum of Art, Tulsa, OK.jpg",
+    "source_size": "1024x808",
+    "output_size": "1200x630",
+    "size_kb": 122.7,
+    "edge_white": 0.058,
+    "region": [
+      0.04,
+      0.06,
+      0.96,
+      0.68
+    ],
+    "crop_y_override": null
+  },
+  "judith": {
+    "file": "judith.webp",
+    "title": "File:Judith and Holofernes (Michelangelo).jpg",
+    "source_size": "4323x3316",
+    "output_size": "1200x630",
+    "size_kb": 164.5,
+    "edge_white": 0.04,
+    "region": [
+      0.22,
+      0.18,
+      0.65,
+      0.56
+    ],
+    "crop_y_override": null
+  },
+  "esther": {
+    "file": "esther.webp",
+    "title": "File:Esther IMG 28101.JPG",
+    "source_size": "1304x1468",
+    "output_size": "1200x630",
+    "size_kb": 108.1,
+    "edge_white": 0.0,
+    "region": [
+      0.06,
+      0.04,
+      0.94,
+      0.74
+    ],
+    "crop_y_override": null
   },
   "maccabees": {
     "file": "maccabees.webp",
-    "title": "File:Menaion icon (17 c., TsAK) - August.jpg",
-    "source_size": "3317x4000",
+    "title": "File:Pilastro con icone, 600-650 ca. 03 solomone e i maccabei.jpg",
+    "source_size": "3456x2304",
     "output_size": "1200x630",
-    "size_kb": 275.3,
-    "edge_white": 0.0
+    "size_kb": 205.9,
+    "edge_white": 0.062,
+    "region": [
+      0.06,
+      0.06,
+      0.92,
+      0.92
+    ],
+    "crop_y_override": null
   },
-  "patriarch": {
-    "file": "patriarch.webp",
-    "title": "File:The Hospitality of Abraham - Google Art Project.jpg",
-    "source_size": "3046x1720",
+  "job": {
+    "file": "job.webp",
+    "title": "File:Icon of Job (North Russia, 17 c.).jpg",
+    "source_size": "883x1115",
     "output_size": "1200x630",
-    "size_kb": 305.3,
-    "edge_white": 0.003
+    "size_kb": 97.4,
+    "edge_white": 0.0,
+    "region": null,
+    "crop_y_override": 0.42
   },
   "solomon": {
     "file": "solomon.webp",
@@ -137,11 +224,18 @@
   },
   "amos": {
     "file": "amos.webp",
-    "title": "File:Menaion icon (17 c., TsAK) - June.jpg",
-    "source_size": "3034x4000",
+    "title": "File:Kirillo-Belozersky iconostasis 06. Hosea, Amos, Zephaniah.jpg",
+    "source_size": "2100x823",
     "output_size": "1200x630",
-    "size_kb": 257.0,
-    "edge_white": 0.0
+    "size_kb": 74.8,
+    "edge_white": 0.043,
+    "region": [
+      0.31,
+      0.1,
+      0.7,
+      0.88
+    ],
+    "crop_y_override": 0.05
   },
   "micah": {
     "file": "micah.webp",
@@ -157,23 +251,39 @@
     "source_size": "2285x1023",
     "output_size": "1200x630",
     "size_kb": 94.0,
-    "edge_white": 0.0
+    "edge_white": 0.0,
+    "region": null,
+    "crop_y_override": null
   },
   "obadiah": {
     "file": "obadiah.webp",
-    "title": "File:Menaion icon (17 c., TsAK) - November.jpg",
-    "source_size": "3010x4000",
+    "title": "File:Pammakaristos Church Main dome mosaic Obadiah and Habakkuk in 2010 06 9613.jpg",
+    "source_size": "4256x2832",
     "output_size": "1200x630",
-    "size_kb": 253.1,
-    "edge_white": 0.0
+    "size_kb": 155.2,
+    "edge_white": 0.0,
+    "region": [
+      0.03,
+      0.14,
+      0.44,
+      0.8
+    ],
+    "crop_y_override": null
   },
   "jonah": {
     "file": "jonah.webp",
-    "title": "File:Joel and Jonah (1420s, Sergiev Posad).jpg",
-    "source_size": "1500x845",
+    "title": "File:Пророки Иона, Исайя и Захария.jpg",
+    "source_size": "1200x1091",
     "output_size": "1200x630",
-    "size_kb": 258.0,
-    "edge_white": 0.0
+    "size_kb": 69.8,
+    "edge_white": 0.013,
+    "region": [
+      0.02,
+      0.02,
+      0.46,
+      0.68
+    ],
+    "crop_y_override": 0.02
   },
   "nahum": {
     "file": "nahum.webp",
@@ -201,11 +311,18 @@
   },
   "haggai": {
     "file": "haggai.webp",
-    "title": "File:Prophets02 (Kirillo-Belozersk) 2.jpg",
-    "source_size": "2286x1556",
+    "title": "File:Kirillo-Belozersky iconostasis 02. Nathan, Haggai, Samuel.jpg",
+    "source_size": "2100x844",
     "output_size": "1200x630",
-    "size_kb": 120.5,
-    "edge_white": 0.005
+    "size_kb": 67.4,
+    "edge_white": 0.0,
+    "region": [
+      0.3,
+      0.1,
+      0.7,
+      0.88
+    ],
+    "crop_y_override": 0.05
   },
   "zechariah": {
     "file": "zechariah.webp",
@@ -217,11 +334,18 @@
   },
   "malachi": {
     "file": "malachi.webp",
-    "title": "File:Menaion icon (17 c., TsAK) - January.jpg",
-    "source_size": "3086x4000",
+    "title": "File:Kirillo-Belozersky iconostasis 08. Malachi, Naum.jpg",
+    "source_size": "1700x885",
     "output_size": "1200x630",
-    "size_kb": 280.6,
-    "edge_white": 0.0
+    "size_kb": 95.5,
+    "edge_white": 0.004,
+    "region": [
+      0.04,
+      0.18,
+      0.56,
+      0.92
+    ],
+    "crop_y_override": null
   },
   "isaiah": {
     "file": "isaiah.webp",
@@ -237,15 +361,19 @@
     "source_size": "2813x3059",
     "output_size": "1200x630",
     "size_kb": 184.9,
-    "edge_white": 0.004
+    "edge_white": 0.004,
+    "region": null,
+    "crop_y_override": 0.56
   },
   "baruch": {
     "file": "baruch.webp",
-    "title": "File:Prophets02 (Kirillo-Belozersk) 3.jpg",
-    "source_size": "2504x1724",
+    "title": "File:Prophets01 (Ferapontov).jpg",
+    "source_size": "4815x1754",
     "output_size": "1200x630",
-    "size_kb": 154.6,
-    "edge_white": 0.0
+    "size_kb": 196.8,
+    "edge_white": 0.009,
+    "region": null,
+    "crop_y_override": null
   },
   "ezekiel": {
     "file": "ezekiel.webp",

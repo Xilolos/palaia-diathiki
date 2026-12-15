@@ -8,11 +8,11 @@ import androidx.compose.ui.platform.LocalView
 
 class AppHaptics(private val view: View) {
     fun tick() {
-        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
     }
 
     fun confirm() {
-        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
     }
 }
 

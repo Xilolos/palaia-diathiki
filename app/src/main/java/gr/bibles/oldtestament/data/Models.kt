@@ -3,7 +3,8 @@ package gr.bibles.oldtestament.data
 enum class BookCategory(val dbKey: String, val label: String, val shortLabel: String) {
     HISTORICAL("historical", "Ιστορικά", "Ιστορικά"),
     POETIC("poetic", "Ποιητικά & Διδακτικά", "Ποιητικά"),
-    PROPHETIC("prophetic", "Προφητικά", "Προφητικά");
+    PROPHETIC("prophetic", "Προφητικά", "Προφητικά"),
+    APPENDIX("appendix", "Παράρτημα", "Παράρτημα");
 
     companion object {
         fun fromDbKey(key: String): BookCategory =
@@ -42,9 +43,8 @@ enum class AccentOption(val label: String, val lightHex: Long, val darkHex: Long
 }
 
 enum class ReadingFont(val label: String) {
-    LITERATA("Literata"),
-    GENTIUM("Gentium Plus"),
-    INTER("Inter")
+    LITERATA("Κλασική"),
+    INTER("Μοντέρνα")
 }
 
 data class Book(
@@ -62,6 +62,9 @@ data class Book(
 
     val bannerAsset: String
         get() = BookBanners.assetFor(slug)
+
+    val isAppendix: Boolean
+        get() = category == BookCategory.APPENDIX
 }
 
 private object BookAuthors {
@@ -130,25 +133,25 @@ private object BookBanners {
         "deyteronomion" to "moses.webp",
         "ihsoys" to "joshua.webp",
         "kritai" to "gideon.webp",
-        "royth" to "samuel.webp",
+        "royth" to "ruth.webp",
         "basileion-1" to "samuel.webp",
         "basileion-2" to "david.webp",
         "basileion-3" to "elijah.webp",
-        "basileion-4" to "elijah.webp",
-        "paraleipomenon-1" to "temple_prophets.webp",
-        "paraleipomenon-2" to "temple_prophets.webp",
-        "esdras-1" to "temple_prophets.webp",
-        "esdras-2" to "temple_prophets.webp",
-        "neemias" to "temple_prophets.webp",
-        "tobit" to "archangels.webp",
-        "ioydith" to "forefathers.webp",
-        "esthir" to "forefathers.webp",
+        "basileion-4" to "elijah_chariot.webp",
+        "paraleipomenon-1" to "david.webp",
+        "paraleipomenon-2" to "solomon.webp",
+        "esdras-1" to "ezra.webp",
+        "esdras-2" to "ezra.webp",
+        "neemias" to "nehemiah.webp",
+        "tobit" to "tobit.webp",
+        "ioydith" to "judith.webp",
+        "esthir" to "esther.webp",
         "makkabaion-1" to "maccabees.webp",
         "makkabaion-2" to "maccabees.webp",
         "makkabaion-3" to "maccabees.webp",
         "makkabaion-4" to "maccabees.webp",
         "psalmoi" to "david.webp",
-        "iob" to "patriarch.webp",
+        "iob" to "job.webp",
         "paroimiai" to "solomon.webp",
         "ekklisiastis" to "solomon.webp",
         "asma" to "solomon.webp",

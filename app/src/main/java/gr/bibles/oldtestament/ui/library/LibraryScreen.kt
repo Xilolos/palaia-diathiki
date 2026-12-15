@@ -76,9 +76,9 @@ import gr.bibles.oldtestament.data.ReadingMode
 import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
 import gr.bibles.oldtestament.ui.components.NestedInnerPager
+import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.reader.TextOptionsControls
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
-import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
 import gr.bibles.oldtestament.ui.theme.toFontFamily
 import gr.bibles.oldtestament.updater.ReleaseInfo
@@ -122,6 +122,7 @@ fun LibraryScreen(
     initialTab: LibraryTab = LibraryTab.SAVED
 ) {
     val palette = LocalReadingPalette.current
+    val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val tabs = LibraryTab.entries
     val pagerState = rememberPagerState(
@@ -157,7 +158,7 @@ fun LibraryScreen(
         ) {
             Text(
                 text = "Βιβλιοθήκη",
-                fontFamily = LiterataFontFamily,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 26.sp,
                 color = palette.ink,
@@ -218,6 +219,7 @@ fun LibraryScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
+                                            haptics.tick()
                                             onOpenBookmark(bm)
                                         }
                                 ) {
@@ -259,9 +261,9 @@ fun LibraryScreen(
                                             }
                                             Text(
                                                 text = bm.snippet,
-                                                fontFamily = LiterataFontFamily,
-                                                fontSize = 15.sp,
-                                                lineHeight = 22.sp,
+                                                fontFamily = InterFontFamily,
+                                                fontSize = 14.5.sp,
+                                                lineHeight = 21.sp,
                                                 color = palette.ink,
                                                 maxLines = 3,
                                                 overflow = TextOverflow.Ellipsis
@@ -312,6 +314,7 @@ fun LibraryScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
+                                            haptics.tick()
                                             onOpenHistory(entry)
                                         }
                                 ) {
@@ -328,8 +331,8 @@ fun LibraryScreen(
                                         )
                                         Text(
                                             text = "${entry.bookTitle} · Κεφ. ${entry.chapter}",
-                                            fontFamily = LiterataFontFamily,
-                                            fontSize = 15.5.sp,
+                                            fontFamily = InterFontFamily,
+                                            fontSize = 15.sp,
                                             color = palette.ink
                                         )
                                     }
@@ -486,6 +489,7 @@ fun LibraryScreen(
                                             .fillMaxWidth()
                                             .defaultMinSize(minHeight = 44.dp)
                                             .clickable {
+                                                haptics.tick()
                                                 onAutoCheckUpdatesChange(!settings.autoCheckUpdates)
                                             },
                                         verticalAlignment = Alignment.CenterVertically,
@@ -499,7 +503,10 @@ fun LibraryScreen(
                                         )
                                         Switch(
                                             checked = settings.autoCheckUpdates,
-                                            onCheckedChange = onAutoCheckUpdatesChange,
+                                            onCheckedChange = {
+                                                haptics.tick()
+                                                onAutoCheckUpdatesChange(it)
+                                            },
                                             colors = SwitchDefaults.colors(
                                                 checkedThumbColor = palette.onAccent,
                                                 checkedTrackColor = palette.accent,
@@ -512,6 +519,7 @@ fun LibraryScreen(
 
                                     Button(
                                         onClick = {
+                                            haptics.tick()
                                             onSaveGithubRepo(repoInput)
                                             onCheckUpdates()
                                         },
@@ -563,7 +571,7 @@ fun LibraryScreen(
                                     )
                                     HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
                                     Text(
-                                        text = "Περιέχει τα 50 βιβλία της Παλαιάς Διαθήκης κατά τους Ο΄ (Εβδομήκοντα) μαζί με τις ερμηνευτικές αποδόσεις του Ιωάννη Κολιτσάρα και του Παναγιώτη Τρεμπέλα, βασισμένα στο ψηφιακό αρχείο του bibles.gr.\n\nΌλα τα κείμενα και η αναζήτηση λειτουργούν 100% offline. Σύνδεση στο διαδίκτυο απαιτείται μόνο όταν γίνεται έλεγχος ενημερώσεων.",
+                                        text = "Περιέχει τα 49 κανονικά βιβλία της Παλαιάς Διαθήκης κατά τους Ο΄ (Εβδομήκοντα) καθώς και το Μακκαβαίων Δ΄ (Παράρτημα), μαζί με τις ερμηνευτικές αποδόσεις του Ιωάννη Κολιτσάρα και του Παναγιώτη Τρεμπέλα, βασισμένα στο ψηφιακό αρχείο του bibles.gr.\n\nΌλα τα κείμενα και η αναζήτηση λειτουργούν 100% offline. Σύνδεση στο διαδίκτυο απαιτείται μόνο όταν γίνεται έλεγχος ενημερώσεων.",
                                         fontFamily = InterFontFamily,
                                         fontSize = 13.5.sp,
                                         lineHeight = 20.sp,

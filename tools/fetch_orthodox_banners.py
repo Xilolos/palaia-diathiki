@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """
-Download curated public-domain Eastern Orthodox icons & Byzantine frescoes from Wikimedia Commons
-for the Notion-style BookDetailScreen banners, strip any scanner/frame margins, crop cleanly to
-high-resolution 1200x630 WebP, and save into app/src/main/assets/banners/.
+Download curated public-domain Eastern Orthodox icons, mosaics & Byzantine frescoes from
+Wikimedia Commons for the Notion-style BookDetailScreen banners, strip any scanner/frame
+margins, crop cleanly to high-resolution 1200x630 WebP, and save into
+app/src/main/assets/banners/.
 """
 
 import json
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.parse
@@ -20,10 +22,10 @@ USER_AGENT = "PalaiaDiathikiAndroid/1.1 (https://github.com/Xilolos/palaia-diath
 
 TARGET_W = 1200
 TARGET_H = 630
-MIN_SOURCE_W = 950
+MIN_SOURCE_W = 850
 MIN_SOURCE_H = 600
 
-# Exact curated Wikimedia Commons File: titles (high-res Orthodox icons & Byzantine frescoes)
+# Exact curated Wikimedia Commons File: titles matching either book author or honored subject/event
 CURATED_BANNERS: dict[str, str] = {
     "creation": "File:Angelsatmamre-trinity-rublev-1410.jpg",
     "moses_bush": "File:Moses & Bush Icon Sinai c12th century.jpg",
@@ -31,37 +33,63 @@ CURATED_BANNERS: dict[str, str] = {
     "moses": "File:Moses-Saint Vitale.jpg",
     "joshua": "File:Byzantine fresca from St-Lucas.jpg",
     "gideon": "File:Icon of Gideon (17th c., North Russia, priv. coll.).jpg",
-    "samuel": "File:Prophets02 (Kirillo-Belozersk) 4.jpg",
+    "ruth": "File:Ruth IMG 28111.JPG",
+    "samuel": "File:Psautier de Paris, Zalving van David.jpg",
     "david": "File:Icône du Prophète David- Galerie Tretiakov.JPG",
     "elijah": "File:Iliya prorok ikona Pskov.jpg",
-    "temple_prophets": "File:Prophets01 (Ferapontov).jpg",
-    "archangels": "File:Archangels.JPG",
-    "forefathers": "File:Week of the Holy Fathers.jpg",
-    "maccabees": "File:Menaion icon (17 c., TsAK) - August.jpg",
-    "patriarch": "File:The Hospitality of Abraham - Google Art Project.jpg",
+    "elijah_chariot": "File:Абраз \"Вогненнае ўзыходжанне прарока Іллі\".JPG",
+    "ezra": "File:FlorenceBaptistery Ezra.png",
+    "nehemiah": "File:FlorenceBaptistery Nehemiah.png",
+    "tobit": "File:Angelo Puccinelli Tobit Blessing His Son, Tobias, Accompanied by Archangel Raphael, 1390s, Philbrook Museum of Art, Tulsa, OK.jpg",
+    "judith": "File:Judith and Holofernes (Michelangelo).jpg",
+    "esther": "File:Esther IMG 28101.JPG",
+    "maccabees": "File:Pilastro con icone, 600-650 ca. 03 solomone e i maccabei.jpg",
+    "job": "File:Icon of Job (North Russia, 17 c.).jpg",
     "solomon": "File:Virgin with David and Solomon (Annunciation Cathedral in Moscow).jpg",
     "sophia": "File:Holy Wisdom (16th c., Novgorod museum).jpg",
     "hosea": "File:Спас на крови 127.jpg",
-    "amos": "File:Menaion icon (17 c., TsAK) - June.jpg",
+    "amos": "File:Kirillo-Belozersky iconostasis 06. Hosea, Amos, Zephaniah.jpg",
     "micah": "File:Micah (Annunciation cathedral in Moscow).jpg",
     "joel": "File:Prophets from Ferapontov02 (Kirillo-Belozersk).jpg",
-    "obadiah": "File:Menaion icon (17 c., TsAK) - November.jpg",
-    "jonah": "File:Joel and Jonah (1420s, Sergiev Posad).jpg",
+    "obadiah": "File:Pammakaristos Church Main dome mosaic Obadiah and Habakkuk in 2010 06 9613.jpg",
+    "jonah": "File:Пророки Иона, Исайя и Захария.jpg",
     "nahum": "File:Prophets02 (Kirillo-Belozersk) 1.jpg",
     "habakkuk": "File:Ezekiel and Habbakkuk (1420s. Sergiev Posad).jpg",
     "zephaniah": "File:Zephaniah (GRM).jpg",
-    "haggai": "File:Prophets02 (Kirillo-Belozersk) 2.jpg",
+    "haggai": "File:Kirillo-Belozersky iconostasis 02. Nathan, Haggai, Samuel.jpg",
     "zechariah": "File:Prophets from Ferapontov05 (Kirillo-Belozersk).jpg",
-    "malachi": "File:Menaion icon (17 c., TsAK) - January.jpg",
+    "malachi": "File:Kirillo-Belozersky iconostasis 08. Malachi, Naum.jpg",
     "isaiah": "File:Icon of Isaiah (19th c, priv.coll.).jpg",
     "jeremiah": "File:Пророк Иеремия, Романовский Крестовоздвиженский собор, южная стена четверика, фреска Гурия Никитина.jpg",
-    "baruch": "File:Prophets02 (Kirillo-Belozersk) 3.jpg",
+    "baruch": "File:Prophets01 (Ferapontov).jpg",
     "ezekiel": "File:Novgorod School - The Prophet Hesekiel - NG.M.01772 - National Museum of Art, Architecture and Design.jpg",
     "daniel": "File:The Prophet Daniel -Tretyakov Gallery (1069).JPG",
 }
 
+# Optional post-trim sub-region crops (x0, y0, x1, y1) as fractions of width/height
+CROP_REGION_OVERRIDES: dict[str, tuple[float, float, float, float]] = {
+    "amos": (0.31, 0.10, 0.70, 0.88),
+    "haggai": (0.30, 0.10, 0.70, 0.88),
+    "malachi": (0.04, 0.18, 0.56, 0.92),
+    "obadiah": (0.03, 0.14, 0.44, 0.80),
+    "jonah": (0.02, 0.02, 0.46, 0.68),
+    "elijah_chariot": (0.04, 0.08, 0.96, 0.62),
+    "tobit": (0.04, 0.06, 0.96, 0.68),
+    "judith": (0.22, 0.18, 0.65, 0.56),
+    "ruth": (0.06, 0.05, 0.94, 0.75),
+    "esther": (0.06, 0.04, 0.94, 0.74),
+    "samuel": (0.04, 0.06, 0.96, 0.78),
+    "maccabees": (0.06, 0.06, 0.92, 0.92),
+}
+
 CROP_Y_OVERRIDES: dict[str, float] = {
     "jeremiah": 0.56,
+    "job": 0.42,
+    "amos": 0.05,
+    "haggai": 0.05,
+    "jonah": 0.02,
+    "ezra": 0.12,
+    "nehemiah": 0.12,
 }
 
 
@@ -86,7 +114,12 @@ def fetch_image_info(file_title: str) -> tuple[str, dict]:
     raise RuntimeError(f"File not found on Commons: {file_title}")
 
 
-def download_and_convert(url: str, dest_webp: Path, crop_y_override: float | None = None) -> tuple[int, int, float]:
+def download_and_convert(
+    url: str,
+    dest_webp: Path,
+    crop_region: tuple[float, float, float, float] | None = None,
+    crop_y_override: float | None = None,
+) -> tuple[int, int, float]:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=60) as resp:
         raw = resp.read()
@@ -98,7 +131,6 @@ def download_and_convert(url: str, dest_webp: Path, crop_y_override: float | Non
         trimmed_path = Path(trimmed.name)
 
     try:
-        # 1) Orient, trim scanner/white background margins, and shave 4% L/R + 1% T/B photo borders
         subprocess.run(
             [
                 "magick",
@@ -121,6 +153,24 @@ def download_and_convert(url: str, dest_webp: Path, crop_y_override: float | Non
         w_str, h_str = ident.split()
         orig_w, orig_h = int(w_str), int(h_str)
 
+        if crop_region is not None:
+            x0, y0, x1, y1 = crop_region
+            rw = max(64, int(round(orig_w * (x1 - x0))))
+            rh = max(64, int(round(orig_h * (y1 - y0))))
+            rx = max(0, int(round(orig_w * x0)))
+            ry = max(0, int(round(orig_h * y0)))
+            subprocess.run(
+                [
+                    "magick",
+                    str(trimmed_path),
+                    "-crop", f"{rw}x{rh}+{rx}+{ry}",
+                    "+repage",
+                    str(trimmed_path),
+                ],
+                check=True,
+            )
+            orig_w, orig_h = rw, rh
+
         scale = max(TARGET_W / orig_w, TARGET_H / orig_h)
         new_w = max(TARGET_W, int(round(orig_w * scale)))
         new_h = max(TARGET_H, int(round(orig_h * scale)))
@@ -129,8 +179,9 @@ def download_and_convert(url: str, dest_webp: Path, crop_y_override: float | Non
         extra_h = max(0, new_h - TARGET_H)
         if crop_y_override is not None:
             crop_y = min(extra_h, int(extra_h * crop_y_override))
+        elif crop_region is not None:
+            crop_y = min(extra_h, int(extra_h * 0.25))
         elif orig_h > orig_w * 1.15:
-            # Portrait icons: preserve upper torso, face & halo near top without losing edge detail
             crop_y = min(extra_h, int(extra_h * 0.10))
         else:
             crop_y = min(extra_h, int(extra_h * 0.22))
@@ -179,7 +230,6 @@ def download_and_convert(url: str, dest_webp: Path, crop_y_override: float | Non
 
 
 def main() -> int:
-    import sys
     force = "--force" in sys.argv
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     valid_names = {f"{k}.webp" for k in CURATED_BANNERS}
@@ -201,9 +251,20 @@ def main() -> int:
     for key, file_title in CURATED_BANNERS.items():
         dest = OUT_DIR / f"{key}.webp"
         prev = existing_manifest.get(key)
-        if not force and dest.exists() and prev and prev.get("title") == file_title and prev.get("output_size") == f"{TARGET_W}x{TARGET_H}":
+        region = list(CROP_REGION_OVERRIDES[key]) if key in CROP_REGION_OVERRIDES else None
+        cy_ov = CROP_Y_OVERRIDES.get(key)
+        if (
+            not force
+            and dest.exists()
+            and prev
+            and prev.get("title") == file_title
+            and prev.get("output_size") == f"{TARGET_W}x{TARGET_H}"
+            and prev.get("region") == region
+            and prev.get("crop_y_override") == cy_ov
+        ):
             manifest[key] = prev
             continue
+
         resolved_title, info = fetch_image_info(file_title)
         src_w = int(info.get("width", 0))
         src_h = int(info.get("height", 0))
@@ -217,14 +278,15 @@ def main() -> int:
         trimmed_w, trimmed_h, max_edge_white = download_and_convert(
             dl_url,
             dest,
-            crop_y_override=CROP_Y_OVERRIDES.get(key),
+            crop_region=CROP_REGION_OVERRIDES.get(key),
+            crop_y_override=cy_ov,
         )
         size_kb = dest.stat().st_size / 1024.0
         warn = ""
         if max_edge_white > 0.25:
             warn = f"  [WARN edge_white={max_edge_white:.2f}]"
             flagged.append(f"{key} (edge_white={max_edge_white:.2f})")
-        print(f"       saved {dest.name} ({size_kb:.1f} KB, trimmed {trimmed_w}x{trimmed_h}){warn}")
+        print(f"       saved {dest.name} ({size_kb:.1f} KB, cropped {trimmed_w}x{trimmed_h}){warn}")
         manifest[key] = {
             "file": dest.name,
             "title": resolved_title,
@@ -232,10 +294,12 @@ def main() -> int:
             "output_size": f"{TARGET_W}x{TARGET_H}",
             "size_kb": round(size_kb, 1),
             "edge_white": round(max_edge_white, 3),
+            "region": region,
+            "crop_y_override": cy_ov,
         }
-        time.sleep(0.25)
+        time.sleep(0.2)
 
-    (OUT_DIR / "sources.json").write_text(
+    sources_path.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )

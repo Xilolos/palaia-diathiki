@@ -83,4 +83,13 @@ class GreekNormalizerTest {
             BibleDatabase.cleanIntroText("Η ΓΕΝΕΣΙΣ καὶ τὰ τέσσαρα")
         )
     }
+
+    @Test
+    fun toGreekUppercaseStripsAccentsAndKeepsDiaeresis() {
+        assertEquals("ΙΣΤΟΡΙΚΑ", GreekNormalizer.toGreekUppercase("Ιστορικά"))
+        assertEquals("ΠΟΙΗΤΙΚΑ & ΔΙΔΑΚΤΙΚΑ", GreekNormalizer.toGreekUppercase("Ποιητικά & Διδακτικά"))
+        assertEquals("ΕΡΜΗΝΕΙΑ ΚΟΛΙΤΣΑΡΑ", GreekNormalizer.toGreekUppercase("Ερμηνεία Κολιτσάρα"))
+        assertEquals("ΠΑΡΑΡΤΗΜΑ", GreekNormalizer.toGreekUppercase("Παράρτημα"))
+        assertEquals("ΗΣΑΪΑΣ", GreekNormalizer.toGreekUppercase("Ησαΐας"))
+    }
 }

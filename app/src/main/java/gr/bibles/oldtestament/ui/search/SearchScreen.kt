@@ -69,7 +69,6 @@ import gr.bibles.oldtestament.ui.components.NestedInnerPager
 import gr.bibles.oldtestament.ui.components.clearFocusOnTap
 import gr.bibles.oldtestament.ui.components.rememberClearFocusOnDrag
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
-import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -150,7 +149,7 @@ fun SearchScreen(
         ) {
             Text(
                 text = "Αναζήτηση",
-                fontFamily = LiterataFontFamily,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 26.sp,
                 color = palette.ink
@@ -242,9 +241,9 @@ fun SearchScreen(
                         ) {
                             Text(
                                 text = "Offline αναζήτηση σε όλη την Παλαιά Διαθήκη",
-                                fontFamily = LiterataFontFamily,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontFamily = InterFontFamily,
+                                fontSize = 17.5.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 color = palette.ink
                             )
                             Text(
@@ -320,9 +319,9 @@ fun SearchScreen(
             ) {
                 Text(
                     text = "Φίλτρο βιβλίου",
-                    fontFamily = LiterataFontFamily,
+                    fontFamily = InterFontFamily,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 19.sp,
+                    fontSize = 18.sp,
                     color = palette.ink
                 )
                 Spacer(Modifier.height(12.dp))
@@ -368,9 +367,9 @@ fun SearchScreen(
                                 .padding(horizontal = 12.dp, vertical = 12.dp)
                         ) {
                             Text(
-                                text = "${book.sortOrder}. ${book.title}",
-                                fontFamily = LiterataFontFamily,
-                                fontSize = 15.5.sp,
+                                text = if (book.isAppendix) "Παράρτημα · ${book.title}" else "${book.sortOrder}. ${book.title}",
+                                fontFamily = InterFontFamily,
+                                fontSize = 15.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (selected) palette.accent else palette.ink
                             )
@@ -449,9 +448,9 @@ private fun SearchResultRow(
             }
             Text(
                 text = annotated,
-                fontFamily = LiterataFontFamily,
-                fontSize = 15.5.sp,
-                lineHeight = 23.sp,
+                fontFamily = InterFontFamily,
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
                 color = palette.ink,
                 maxLines = 4,
                 overflow = TextOverflow.Ellipsis
