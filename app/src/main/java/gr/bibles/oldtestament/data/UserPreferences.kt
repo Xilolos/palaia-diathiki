@@ -23,6 +23,7 @@ data class ReaderSettings(
     val lineHeightMultiplier: Float = 1.65f,
     val textAlignJustify: Boolean = false,
     val showVerseNumbers: Boolean = true,
+    val useGreekChapterNumerals: Boolean = false,
     val keepScreenOn: Boolean = false,
     val readingMode: ReadingMode = ReadingMode.KOLITSARAS,
     val parallelShowOriginal: Boolean = true,
@@ -61,6 +62,7 @@ class UserPreferences(private val context: Context) {
         val LINE_HEIGHT = floatPreferencesKey("line_height_multiplier")
         val JUSTIFY = booleanPreferencesKey("text_align_justify")
         val SHOW_VERSES = booleanPreferencesKey("show_verse_numbers")
+        val USE_GREEK_CHAPTER_NUMERALS = booleanPreferencesKey("use_greek_chapter_numerals")
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val READING_MODE = stringPreferencesKey("reading_mode")
         val PARALLEL_ORIG = booleanPreferencesKey("parallel_orig")
@@ -93,6 +95,7 @@ class UserPreferences(private val context: Context) {
             lineHeightMultiplier = (prefs[Keys.LINE_HEIGHT] ?: 1.65f).coerceIn(1.35f, 2.0f),
             textAlignJustify = prefs[Keys.JUSTIFY] ?: false,
             showVerseNumbers = prefs[Keys.SHOW_VERSES] ?: true,
+            useGreekChapterNumerals = prefs[Keys.USE_GREEK_CHAPTER_NUMERALS] ?: false,
             keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: false,
             readingMode = prefs[Keys.READING_MODE]?.let { runCatching { ReadingMode.valueOf(it) }.getOrNull() }
                 ?: ReadingMode.KOLITSARAS,
@@ -133,6 +136,9 @@ class UserPreferences(private val context: Context) {
     suspend fun setLineHeight(mult: Float) = update { it[Keys.LINE_HEIGHT] = mult.coerceIn(1.35f, 2.0f) }
     suspend fun setJustify(justify: Boolean) = update { it[Keys.JUSTIFY] = justify }
     suspend fun setShowVerseNumbers(show: Boolean) = update { it[Keys.SHOW_VERSES] = show }
+    suspend fun setUseGreekChapterNumerals(useGreek: Boolean) = update {
+        it[Keys.USE_GREEK_CHAPTER_NUMERALS] = useGreek
+    }
     suspend fun setKeepScreenOn(keepOn: Boolean) = update { it[Keys.KEEP_SCREEN_ON] = keepOn }
     suspend fun setReadingMode(mode: ReadingMode) = update { it[Keys.READING_MODE] = mode.name }
     suspend fun setParallelVisibility(orig: Boolean, kol: Boolean, trem: Boolean) = update {

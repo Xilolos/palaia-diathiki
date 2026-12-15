@@ -273,6 +273,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setLineHeight(mult: Float) = viewModelScope.launch { prefs.setLineHeight(mult) }
     fun setJustify(justify: Boolean) = viewModelScope.launch { prefs.setJustify(justify) }
     fun setShowVerseNumbers(show: Boolean) = viewModelScope.launch { prefs.setShowVerseNumbers(show) }
+    fun setUseGreekChapterNumerals(useGreek: Boolean) =
+        viewModelScope.launch { prefs.setUseGreekChapterNumerals(useGreek) }
     fun setKeepScreenOn(keepOn: Boolean) = viewModelScope.launch { prefs.setKeepScreenOn(keepOn) }
     fun setParallelVisibility(orig: Boolean, kol: Boolean, trem: Boolean) =
         viewModelScope.launch { prefs.setParallelVisibility(orig, kol, trem) }

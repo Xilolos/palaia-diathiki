@@ -65,6 +65,7 @@ import gr.bibles.oldtestament.data.Book
 import gr.bibles.oldtestament.data.BookCategory
 import gr.bibles.oldtestament.data.GreekNormalizer
 import gr.bibles.oldtestament.data.ReadingTheme
+import gr.bibles.oldtestament.ui.components.ChapterNumberingToggle
 import gr.bibles.oldtestament.ui.components.OrthodoxBannerImage
 import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
@@ -79,7 +80,9 @@ fun BookDetailScreen(
     onBack: () -> Unit,
     onSelectChapter: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    initialIntroExpanded: Boolean = false
+    initialIntroExpanded: Boolean = false,
+    useGreekChapterNumerals: Boolean = false,
+    onUseGreekChapterNumeralsChange: (Boolean) -> Unit = {}
 ) {
     val palette = LocalReadingPalette.current
     val haptics = rememberHaptics()
@@ -97,9 +100,12 @@ fun BookDetailScreen(
     val (columns, tileHeight, tileSpacing, tileFontSize) = remember(
         book.chapterCount,
         isLandscape,
-        config.screenWidthDp
+        config.screenWidthDp,
+        useGreekChapterNumerals
     ) {
         when {
+            useGreekChapterNumerals && isLandscape && book.chapterCount > 70 -> DetailGridSpec(10, 36.dp, 5.dp, 12.5f)
+            useGreekChapterNumerals && book.chapterCount > 70 -> DetailGridSpec(7, 38.dp, 5.dp, 13f)
             isLandscape && book.chapterCount > 70 -> DetailGridSpec(12, 34.dp, 5.dp, 13f)
             isLandscape && book.chapterCount > 36 -> DetailGridSpec(10, 38.dp, 6.dp, 13.5f)
             isLandscape -> DetailGridSpec(8, 42.dp, 6.dp, 14f)
@@ -221,7 +227,7 @@ fun BookDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "Συνέχεια από Κεφάλαιο $currentChapter",
+                                text = "Συνέχεια από Κεφάλαιο ${GreekNormalizer.formatChapterNumber(currentChapter, useGreekChapterNumerals)}",
                                 fontFamily = InterFontFamily,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -309,16 +315,26 @@ fun BookDetailScreen(
 
             // Inline Chapters Header & Grid
             item(key = "chapters_header") {
-                Text(
-                    text = "Κεφάλαια",
-                    fontFamily = InterFontFamily,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.secondaryInk,
+                Row(
                     modifier = Modifier
+                        .fillMaxWidth()
                         .padding(horizontalSafeInsets)
-                        .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 10.dp)
-                )
+                        .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Κεφάλαια",
+                        fontFamily = InterFontFamily,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.secondaryInk
+                    )
+                    ChapterNumberingToggle(
+                        useGreekNumerals = useGreekChapterNumerals,
+                        onToggle = onUseGreekChapterNumeralsChange
+                    )
+                }
             }
 
             items(chapterRows, key = { row -> "ch_row_${row.first()}" }) { rowChapters ->
@@ -352,11 +368,21 @@ fun BookDetailScreen(
                                     color = if (isCurrent) palette.accent else palette.divider.copy(alpha = 0.55f)
                                 )
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 2.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    val chapterLabel = GreekNormalizer.formatChapterNumber(ch, useGreekChapterNumerals)
+                                    val effectiveFontSize = when {
+                                        chapterLabel.length >= 4 -> (tileFontSize - 2f).coerceAtLeast(10.5f)
+                                        chapterLabel.length == 3 -> (tileFontSize - 1f).coerceAtLeast(11.5f)
+                                        else -> tileFontSize
+                                    }
+                                    val needsSerifGlyph = chapterLabel.any { it == 'Ϟ' || it == 'Ϡ' }
                                     Text(
-                                        text = ch.toString(),
-                                        fontFamily = InterFontFamily,
-                                        fontSize = tileFontSize.sp,
+                                        text = chapterLabel,
+                                        fontFamily = if (needsSerifGlyph) LiterataFontFamily else InterFontFamily,
+                                        fontSize = effectiveFontSize.sp,
                                         fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isCurrent) palette.onAccent else palette.ink,
                                         maxLines = 1,

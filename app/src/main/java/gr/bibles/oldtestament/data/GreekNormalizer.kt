@@ -7,6 +7,24 @@ object GreekNormalizer {
     private val COMBINING_MARKS_REGEX = Regex("\\p{Mn}+")
     private val NON_ALNUM_REGEX = Regex("[^\\p{L}\\p{Nd}]+")
     private val MULTI_SPACE_REGEX = Regex("\\s+")
+    private val GREEK_HUNDREDS = arrayOf("", "Ρ", "Σ", "Τ", "Υ", "Φ", "Χ", "Ψ", "Ω", "Ϡ")
+    private val GREEK_TENS = arrayOf("", "Ι", "Κ", "Λ", "Μ", "Ν", "Ξ", "Ο", "Π", "Ϟ")
+    private val GREEK_UNITS = arrayOf("", "Α", "Β", "Γ", "Δ", "Ε", "ΣΤ", "Ζ", "Η", "Θ")
+
+    /**
+     * Formats 1..999 using the traditional Greek (Milesian) numeral system
+     * without trailing keraia (e.g. 1="Α", 6="ΣΤ", 16="ΙΣΤ", 90="Ϟ", 151="ΡΝΑ").
+     */
+    fun toGreekNumeral(number: Int): String {
+        if (number !in 1..999) return number.toString()
+        val hundreds = number / 100
+        val tens = (number % 100) / 10
+        val units = number % 10
+        return GREEK_HUNDREDS[hundreds] + GREEK_TENS[tens] + GREEK_UNITS[units]
+    }
+
+    fun formatChapterNumber(chapter: Int, useGreekNumerals: Boolean): String =
+        if (useGreekNumerals) toGreekNumeral(chapter) else chapter.toString()
 
     /**
      * Normalizes polytonic/monotonic Greek text to lowercase, accent-free form

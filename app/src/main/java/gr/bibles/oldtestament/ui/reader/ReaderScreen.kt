@@ -56,7 +56,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -144,7 +143,8 @@ fun ReaderScreen(
     onToggleBookmark: (Verse) -> Unit,
     onVisibleVerseChanged: (Int) -> Unit,
     onClearTargetScroll: () -> Unit,
-    onOpenTextOptions: () -> Unit
+    onOpenTextOptions: () -> Unit,
+    onUseGreekChapterNumeralsChange: (Boolean) -> Unit = {}
 ) {
     val palette = LocalReadingPalette.current
     val haptics = rememberHaptics()
@@ -350,7 +350,15 @@ fun ReaderScreen(
                                 )
                                 Text(
                                     text = if (book != null) {
-                                        if (book.chapterCount == 1) book.title else "${book.title} · Κεφάλαιο ${uiState.currentChapter}"
+                                        if (book.chapterCount == 1) {
+                                            book.title
+                                        } else {
+                                            val chLabel = GreekNormalizer.formatChapterNumber(
+                                                uiState.currentChapter,
+                                                settings.useGreekChapterNumerals
+                                            )
+                                            "${book.title} · Κεφάλαιο $chLabel"
+                                        }
                                     } else "",
                                     fontFamily = settings.fontFamily.toFontFamily(),
                                     fontWeight = FontWeight.SemiBold,
@@ -448,6 +456,7 @@ fun ReaderScreen(
             ReaderTopChrome(
                 book = uiState.currentBook,
                 chapter = uiState.currentChapter,
+                useGreekChapterNumerals = settings.useGreekChapterNumerals,
                 readingMode = activeMode,
                 isLandscape = isLandscape,
                 onBookChapterClick = {
@@ -458,10 +467,6 @@ fun ReaderScreen(
                     } else {
                         showBookSelector = true
                     }
-                },
-                onOpenIntro = {
-                    haptics.tick()
-                    showBookIntro = true
                 },
                 onOpenTextOptions = {
                     haptics.tick()
@@ -491,7 +496,9 @@ fun ReaderScreen(
                     showChapterPicker = false
                     showBookIntro = true
                 }
-            } else null
+            } else null,
+            useGreekChapterNumerals = settings.useGreekChapterNumerals,
+            onUseGreekChapterNumeralsChange = onUseGreekChapterNumeralsChange
         )
     }
 
@@ -548,10 +555,10 @@ fun ReaderScreen(
 private fun ReaderTopChrome(
     book: Book?,
     chapter: Int,
+    useGreekChapterNumerals: Boolean,
     readingMode: ReadingMode,
     isLandscape: Boolean,
     onBookChapterClick: () -> Unit,
-    onOpenIntro: () -> Unit,
     onOpenTextOptions: () -> Unit,
     onSelectMode: (ReadingMode) -> Unit
 ) {
@@ -575,6 +582,14 @@ private fun ReaderTopChrome(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val landscapeTitle = if (book != null) {
+                        if (book.chapterCount == 1) {
+                            book.shortTitle
+                        } else {
+                            val chLabel = GreekNormalizer.formatChapterNumber(chapter, useGreekChapterNumerals)
+                            "${book.shortTitle} $chLabel"
+                        }
+                    } else "Παλαιά Διαθήκη"
                     Row(
                         modifier = Modifier
                             .defaultMinSize(minHeight = 44.dp)
@@ -585,10 +600,8 @@ private fun ReaderTopChrome(
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
-                            text = if (book != null) {
-                                if (book.chapterCount == 1) book.shortTitle else "${book.shortTitle} $chapter"
-                            } else "Παλαιά Διαθήκη",
-                            fontFamily = InterFontFamily,
+                            text = landscapeTitle,
+                            fontFamily = if (landscapeTitle.any { it == 'Ϟ' || it == 'Ϡ' }) LiterataFontFamily else InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 16.5.sp,
                             color = palette.ink,
@@ -612,36 +625,20 @@ private fun ReaderTopChrome(
                         modifier = Modifier.weight(1f)
                     )
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onOpenTextOptions),
+                        contentAlignment = Alignment.Center
                     ) {
-                        if (book != null && book.introText.isNotBlank()) {
-                            IconButton(onClick = onOpenIntro) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Info,
-                                    contentDescription = "Εισαγωγή βιβλίου",
-                                    tint = palette.secondaryInk,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable(onClick = onOpenTextOptions),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Αα",
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.sp,
-                                color = palette.ink
-                            )
-                        }
+                        Text(
+                            text = "Αα",
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp,
+                            color = palette.ink
+                        )
                     }
                 }
                 HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
@@ -654,6 +651,14 @@ private fun ReaderTopChrome(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    val portraitTitle = if (book != null) {
+                        if (book.chapterCount == 1) {
+                            book.shortTitle
+                        } else {
+                            val chLabel = GreekNormalizer.formatChapterNumber(chapter, useGreekChapterNumerals)
+                            "${book.shortTitle} $chLabel"
+                        }
+                    } else "Παλαιά Διαθήκη"
                     // Borderless editorial chapter trigger
                     Row(
                         modifier = Modifier
@@ -666,10 +671,8 @@ private fun ReaderTopChrome(
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
-                            text = if (book != null) {
-                                if (book.chapterCount == 1) book.shortTitle else "${book.shortTitle} $chapter"
-                            } else "Παλαιά Διαθήκη",
-                            fontFamily = InterFontFamily,
+                            text = portraitTitle,
+                            fontFamily = if (portraitTitle.any { it == 'Ϟ' || it == 'Ϡ' }) LiterataFontFamily else InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 17.5.sp,
                             color = palette.ink,
@@ -684,36 +687,20 @@ private fun ReaderTopChrome(
                         )
                     }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onOpenTextOptions),
+                        contentAlignment = Alignment.Center
                     ) {
-                        if (book != null && book.introText.isNotBlank()) {
-                            IconButton(onClick = onOpenIntro) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Info,
-                                    contentDescription = "Εισαγωγή βιβλίου",
-                                    tint = palette.secondaryInk,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable(onClick = onOpenTextOptions),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Αα",
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.sp,
-                                color = palette.ink
-                            )
-                        }
+                        Text(
+                            text = "Αα",
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp,
+                            color = palette.ink
+                        )
                     }
                 }
 

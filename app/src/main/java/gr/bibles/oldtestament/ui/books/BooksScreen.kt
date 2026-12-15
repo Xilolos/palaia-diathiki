@@ -79,6 +79,7 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import gr.bibles.oldtestament.data.BookCategory
 import gr.bibles.oldtestament.data.GreekNormalizer
 import gr.bibles.oldtestament.data.ReadingTheme
+import gr.bibles.oldtestament.ui.components.ChapterNumberingToggle
 import gr.bibles.oldtestament.ui.components.EditorialSearchField
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
 import gr.bibles.oldtestament.ui.components.NestedInnerPager
@@ -416,7 +417,9 @@ fun ChapterPickerSheet(
     currentChapter: Int?,
     onDismiss: () -> Unit,
     onSelectChapter: (Int) -> Unit,
-    onOpenIntro: (() -> Unit)? = null
+    onOpenIntro: (() -> Unit)? = null,
+    useGreekChapterNumerals: Boolean = false,
+    onUseGreekChapterNumeralsChange: (Boolean) -> Unit = {}
 ) {
     val palette = LocalReadingPalette.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -451,6 +454,8 @@ fun ChapterPickerSheet(
             currentChapter = currentChapter,
             onSelectChapter = onSelectChapter,
             onOpenIntro = onOpenIntro,
+            useGreekChapterNumerals = useGreekChapterNumerals,
+            onUseGreekChapterNumeralsChange = onUseGreekChapterNumeralsChange,
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
@@ -464,7 +469,9 @@ fun ChapterPickerContent(
     currentChapter: Int?,
     onSelectChapter: (Int) -> Unit,
     onOpenIntro: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    useGreekChapterNumerals: Boolean = false,
+    onUseGreekChapterNumeralsChange: (Boolean) -> Unit = {}
 ) {
     val palette = LocalReadingPalette.current
     val haptics = rememberHaptics()
@@ -475,9 +482,12 @@ fun ChapterPickerContent(
     val (columns, tileHeight, tileSpacing, tileFontSize) = remember(
         book.chapterCount,
         isLandscape,
-        config.screenWidthDp
+        config.screenWidthDp,
+        useGreekChapterNumerals
     ) {
         when {
+            useGreekChapterNumerals && isLandscape && book.chapterCount > 70 -> GridSpec(10, 36.dp, 5.dp, 12.5f)
+            useGreekChapterNumerals && book.chapterCount > 70 -> GridSpec(7, 36.dp, 4.dp, 13f)
             isLandscape && book.chapterCount > 70 -> GridSpec(12, 34.dp, 4.dp, 13f)
             isLandscape && book.chapterCount > 36 -> GridSpec(10, 36.dp, 5.dp, 13.5f)
             isLandscape -> GridSpec(8, 40.dp, 6.dp, 14f)
@@ -499,43 +509,52 @@ fun ChapterPickerContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = book.title,
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 18.sp,
-                    color = palette.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                Text(
-                    text = "${book.chapterCount} κεφ.",
-                    fontFamily = InterFontFamily,
-                    fontSize = 12.sp,
-                    color = palette.secondaryInk,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
+            Text(
+                text = book.title,
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 18.sp,
+                color = palette.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(10.dp))
+            ChapterNumberingToggle(
+                useGreekNumerals = useGreekChapterNumerals,
+                onToggle = onUseGreekChapterNumeralsChange
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "${book.chapterCount} κεφάλαια",
+                fontFamily = InterFontFamily,
+                fontSize = 12.sp,
+                color = palette.secondaryInk,
+                maxLines = 1,
+                softWrap = false
+            )
             if (book.introText.isNotBlank() && onOpenIntro != null) {
-                TextButton(
-                    onClick = onOpenIntro,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = "Εισαγωγή",
-                        fontFamily = InterFontFamily,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.accent
-                    )
-                }
+                Text(
+                    text = "Εισαγωγή",
+                    fontFamily = InterFontFamily,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.accent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            haptics.tick()
+                            onOpenIntro()
+                        }
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
             }
         }
 
@@ -568,11 +587,21 @@ fun ChapterPickerContent(
                         color = if (isCurrent) palette.accent else palette.divider.copy(alpha = 0.55f)
                     )
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 2.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val chapterLabel = GreekNormalizer.formatChapterNumber(ch, useGreekChapterNumerals)
+                        val effectiveFontSize = when {
+                            chapterLabel.length >= 4 -> (tileFontSize - 2f).coerceAtLeast(10.5f)
+                            chapterLabel.length == 3 -> (tileFontSize - 1f).coerceAtLeast(11.5f)
+                            else -> tileFontSize
+                        }
+                        val needsSerifGlyph = chapterLabel.any { it == 'Ϟ' || it == 'Ϡ' }
                         Text(
-                            text = ch.toString(),
-                            fontFamily = InterFontFamily,
-                            fontSize = tileFontSize.sp,
+                            text = chapterLabel,
+                            fontFamily = if (needsSerifGlyph) LiterataFontFamily else InterFontFamily,
+                            fontSize = effectiveFontSize.sp,
                             fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                             color = if (isCurrent) palette.onAccent else palette.ink,
                             maxLines = 1,

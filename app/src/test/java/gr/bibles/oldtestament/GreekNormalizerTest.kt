@@ -92,4 +92,36 @@ class GreekNormalizerTest {
         assertEquals("ΠΑΡΑΡΤΗΜΑ", GreekNormalizer.toGreekUppercase("Παράρτημα"))
         assertEquals("ΗΣΑΪΑΣ", GreekNormalizer.toGreekUppercase("Ησαΐας"))
     }
+
+    @Test
+    fun toGreekNumeralUsesTraditionalMilesianSystem() {
+        val expected = mapOf(
+            1 to "Α",
+            2 to "Β",
+            5 to "Ε",
+            6 to "ΣΤ",
+            9 to "Θ",
+            10 to "Ι",
+            11 to "ΙΑ",
+            16 to "ΙΣΤ",
+            20 to "Κ",
+            26 to "ΚΣΤ",
+            50 to "Ν",
+            66 to "ΞΣΤ",
+            90 to "Ϟ",
+            96 to "ϞΣΤ",
+            100 to "Ρ",
+            106 to "ΡΣΤ",
+            116 to "ΡΙΣΤ",
+            146 to "ΡΜΣΤ",
+            150 to "ΡΝ",
+            151 to "ΡΝΑ"
+        )
+        expected.forEach { (num, numeral) ->
+            assertEquals("Failed for $num", numeral, GreekNormalizer.toGreekNumeral(num))
+        }
+        assertEquals("0", GreekNormalizer.toGreekNumeral(0))
+        assertEquals("16", GreekNormalizer.formatChapterNumber(16, useGreekNumerals = false))
+        assertEquals("ΙΣΤ", GreekNormalizer.formatChapterNumber(16, useGreekNumerals = true))
+    }
 }

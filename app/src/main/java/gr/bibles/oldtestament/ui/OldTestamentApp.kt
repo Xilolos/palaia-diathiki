@@ -436,7 +436,8 @@ fun OldTestamentApp(
                                         onToggleBookmark = viewModel::toggleBookmark,
                                         onVisibleVerseChanged = viewModel::updateVisibleVerse,
                                         onClearTargetScroll = viewModel::clearTargetScrollVerse,
-                                        onOpenTextOptions = { showTextOptions = true }
+                                        onOpenTextOptions = { showTextOptions = true },
+                                        onUseGreekChapterNumeralsChange = viewModel::setUseGreekChapterNumerals
                                     )
                                 }
 
@@ -570,6 +571,8 @@ fun OldTestamentApp(
                         BookDetailScreen(
                             book = book,
                             currentChapter = if (readerState.currentBook?.id == book.id) readerState.currentChapter else null,
+                            useGreekChapterNumerals = settings.useGreekChapterNumerals,
+                            onUseGreekChapterNumeralsChange = viewModel::setUseGreekChapterNumerals,
                             onBack = {
                                 detailExitFromPredictive = false
                                 detailBookId = null

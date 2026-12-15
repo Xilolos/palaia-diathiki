@@ -301,3 +301,52 @@ fun <T> EditorialUnderlineTabs(
         }
     }
 }
+
+@Composable
+fun ChapterNumberingToggle(
+    useGreekNumerals: Boolean,
+    onToggle: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalReadingPalette.current
+    val haptics = rememberHaptics()
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = palette.surface,
+        border = BorderStroke(0.5.dp, palette.divider)
+    ) {
+        Row(
+            modifier = Modifier.padding(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf(false to "123", true to "ΑΒΓ").forEach { (isGreek, label) ->
+                val selected = useGreekNumerals == isGreek
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (selected) palette.highlightSurface else androidx.compose.ui.graphics.Color.Transparent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable {
+                            if (!selected) {
+                                haptics.tick()
+                                onToggle(isGreek)
+                            }
+                        }
+                ) {
+                    Text(
+                        text = label,
+                        fontFamily = InterFontFamily,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (selected) palette.accent else palette.secondaryInk,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+            }
+        }
+    }
+}

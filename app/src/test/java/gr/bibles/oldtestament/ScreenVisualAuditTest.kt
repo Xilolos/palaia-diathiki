@@ -498,4 +498,52 @@ class ScreenVisualAuditTest {
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/book_detail_expanded.png")
     }
+
+    @Test
+    fun captureBookDetailGreekNumerals() {
+        composeRule.setContent {
+            OldTestamentTheme(readingTheme = ReadingTheme.PAPER) {
+                BookDetailScreen(
+                    book = genesisWithLongIntro(),
+                    currentChapter = 16,
+                    onBack = {},
+                    onSelectChapter = {},
+                    initialIntroExpanded = false,
+                    useGreekChapterNumerals = true
+                )
+            }
+        }
+        Thread.sleep(150)
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/book_detail_greek.png")
+    }
+
+    @Test
+    fun captureChapterPickerGreekPsalms() {
+        composeRule.setContent {
+            OldTestamentTheme(readingTheme = ReadingTheme.PAPER) {
+                val palette = LocalReadingPalette.current
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(palette.background),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Surface(
+                        color = palette.surfaceElevated,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        ChapterPickerContent(
+                            book = sampleBooks[3],
+                            currentChapter = 96,
+                            onSelectChapter = {},
+                            onOpenIntro = {},
+                            useGreekChapterNumerals = true
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/chapter_picker_greek_psalms.png")
+    }
 }
