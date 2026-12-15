@@ -25,6 +25,7 @@ import gr.bibles.oldtestament.data.SearchScope
 import gr.bibles.oldtestament.data.Verse
 import gr.bibles.oldtestament.ui.ReaderUiState
 import gr.bibles.oldtestament.ui.SearchUiState
+import gr.bibles.oldtestament.ui.books.BookDetailScreen
 import gr.bibles.oldtestament.ui.books.BooksScreen
 import gr.bibles.oldtestament.ui.books.ChapterPickerContent
 import gr.bibles.oldtestament.ui.components.FloatingNavBar
@@ -266,7 +267,7 @@ class ScreenVisualAuditTest {
                     currentChapter = 4,
                     showContinueReading = false,
                     onContinueReading = {},
-                    onSelectBookChapter = { _, _ -> }
+                    onOpenBookDetail = {}
                 )
             }
         }
@@ -454,5 +455,46 @@ class ScreenVisualAuditTest {
             }
         }
         composeRule.onRoot().captureRoboImage("src/test/screenshots/chapter_picker_grid.png")
+    }
+
+    private fun genesisWithLongIntro(): Book = sampleBooks.first().copy(
+        introText = "Τὸ βιβλίον τῆς Γενέσεως ἐπιγράφεται οὕτως ἐκ τῆς ἀρχικῆς του ἀφηγήσεως περὶ τῆς δημιουργίας τοῦ κόσμου καὶ τοῦ ἀνθρώπου.\n\n" +
+            "Συγγραφεὺς ὑπῆρξεν ὁ Μωυσῆς, ὁ ὁποῖος ὑπὸ τοῦ Θεοῦ ἐφωτίσθη νὰ καταγράψῃ τὴν ἱστορίαν τῆς πτώσεως, τῆς ἐπαγγελίας τῆς σωτηρίας καὶ τῆς ἐκλογῆς τῶν πατριαρχῶν Ἀβραάμ, Ἰσαὰκ καὶ Ἰακώβ."
+    )
+
+    @Test
+    fun captureBookDetailCollapsed() {
+        composeRule.setContent {
+            OldTestamentTheme(readingTheme = ReadingTheme.PAPER) {
+                BookDetailScreen(
+                    book = genesisWithLongIntro(),
+                    currentChapter = 3,
+                    onBack = {},
+                    onSelectChapter = {},
+                    initialIntroExpanded = false
+                )
+            }
+        }
+        Thread.sleep(150)
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/book_detail_collapsed.png")
+    }
+
+    @Test
+    fun captureBookDetailExpanded() {
+        composeRule.setContent {
+            OldTestamentTheme(readingTheme = ReadingTheme.PAPER) {
+                BookDetailScreen(
+                    book = genesisWithLongIntro(),
+                    currentChapter = 3,
+                    onBack = {},
+                    onSelectChapter = {},
+                    initialIntroExpanded = true
+                )
+            }
+        }
+        Thread.sleep(150)
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/book_detail_expanded.png")
     }
 }

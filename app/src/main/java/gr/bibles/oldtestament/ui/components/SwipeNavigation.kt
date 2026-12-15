@@ -1,84 +1,100 @@
 package gr.bibles.oldtestament.ui.components
 
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalOverscrollConfiguration
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerScope
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
 import kotlin.math.abs
 
 /**
- * Triggers [onSwipePrevTab] / [onSwipeNextTab] when the user swipes horizontally past
- * the start/end boundary of a [PagerState]. Reads raw pointer deltas directly so Android 12+
- * stretch overscroll inside [androidx.compose.foundation.pager.HorizontalPager] cannot swallow
- * the gesture.
+ * Wraps an inner [HorizontalPager] with overscroll disabled at boundaries so starting a drag
+ * at page 0 (rightward) or the last page (leftward) smoothly drags the outer main-tab pager
+ * 1:1 with the finger, while preventing accidental overshoot when swiping from an inner page.
  */
-fun Modifier.boundaryTabSwipe(
-    pagerState: PagerState,
-    onSwipePrevTab: (() -> Unit)?,
-    onSwipeNextTab: (() -> Unit)?
-): Modifier = composed {
-    val density = LocalDensity.current
-    val touchSlop = LocalViewConfiguration.current.touchSlop
-    val haptics = rememberHaptics()
-    val prevCallback by rememberUpdatedState(onSwipePrevTab)
-    val nextCallback by rememberUpdatedState(onSwipeNextTab)
-    val thresholdPx = with(density) { 56.dp.toPx() }
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun NestedInnerPager(
+    state: PagerState,
+    modifier: Modifier = Modifier,
+    beyondViewportPageCount: Int = 0,
+    pageContent: @Composable PagerScope.(page: Int) -> Unit
+) {
+    val guard = rememberInnerPagerOvershootGuard(state)
+    CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
+        HorizontalPager(
+            state = state,
+            beyondViewportPageCount = beyondViewportPageCount,
+            modifier = modifier.nestedScroll(guard),
+            pageContent = pageContent
+        )
+    }
+}
 
-    pointerInput(pagerState, thresholdPx, touchSlop) {
-        awaitEachGesture {
-            val down = awaitFirstDown(
-                requireUnconsumed = false,
-                pass = PointerEventPass.Initial
-            )
-            val lastPage = (pagerState.pageCount - 1).coerceAtLeast(0)
-            val isSettled = abs(pagerState.currentPageOffsetFraction) < 0.03f
-            val startedAtFirst = prevCallback != null && isSettled && pagerState.settledPage == 0
-            val startedAtLast = nextCallback != null && isSettled && pagerState.settledPage == lastPage
-            if (!startedAtFirst && !startedAtLast) return@awaitEachGesture
+@Composable
+fun rememberInnerPagerOvershootGuard(pagerState: PagerState): NestedScrollConnection {
+    return remember(pagerState) {
+        object : NestedScrollConnection {
+            private var gestureActive = false
+            private var allowPrev = false
+            private var allowNext = false
+            private var totalConsumedX = 0f
 
-            val startPage = pagerState.settledPage
-            var activePointerId = down.id
-            var totalDx = 0f
-            var totalDy = 0f
+            private fun reset() {
+                gestureActive = false
+                allowPrev = false
+                allowNext = false
+                totalConsumedX = 0f
+            }
 
-            while (true) {
-                val event = awaitPointerEvent(pass = PointerEventPass.Final)
-                if (event.changes.count { it.pressed } > 1) break
-                val change = event.changes.firstOrNull { it.id == activePointerId }
-                    ?: event.changes.firstOrNull()
-                if (change == null || !change.pressed) break
-                activePointerId = change.id
-
-                val delta = change.position - change.previousPosition
-                totalDx += delta.x
-                totalDy += delta.y
-
-                if (pagerState.settledPage != startPage || abs(pagerState.currentPageOffsetFraction) > 0.04f) {
-                    break
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && !gestureActive) {
+                    gestureActive = true
+                    totalConsumedX = 0f
+                    val lastPage = (pagerState.pageCount - 1).coerceAtLeast(0)
+                    val isSettled = abs(pagerState.currentPageOffsetFraction) < 0.03f
+                    allowPrev = isSettled && pagerState.settledPage == 0
+                    allowNext = isSettled && pagerState.settledPage == lastPage
                 }
-                if (abs(totalDy) > touchSlop && abs(totalDy) > abs(totalDx) * 1.15f) {
-                    break
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
+
+                totalConsumedX += consumed.x
+                if (abs(totalConsumedX) > 24f) {
+                    allowPrev = false
+                    allowNext = false
                 }
 
-                val horizontalDominates = abs(totalDx) > abs(totalDy) * 1.4f
-                if (horizontalDominates && startedAtFirst && totalDx >= thresholdPx) {
-                    haptics.tick()
-                    prevCallback?.invoke()
-                    break
+                if ((available.x > 0f && !allowPrev) || (available.x < 0f && !allowNext)) {
+                    return Offset(available.x, 0f)
                 }
-                if (horizontalDominates && startedAtLast && totalDx <= -thresholdPx) {
-                    haptics.tick()
-                    nextCallback?.invoke()
-                    break
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                val absorb = if ((available.x > 0f && !allowPrev) || (available.x < 0f && !allowNext)) {
+                    Velocity(available.x, 0f)
+                } else {
+                    Velocity.Zero
                 }
+                reset()
+                return absorb
             }
         }
     }

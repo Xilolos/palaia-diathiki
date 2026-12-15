@@ -59,6 +59,9 @@ data class Book(
 ) {
     val author: String
         get() = BookAuthors.authorFor(slug)
+
+    val bannerAsset: String
+        get() = BookBanners.assetFor(slug)
 }
 
 private object BookAuthors {
@@ -116,6 +119,63 @@ private object BookAuthors {
     )
 
     fun authorFor(slug: String): String = bySlug[slug] ?: "Άγνωστος"
+}
+
+private object BookBanners {
+    private val bySlug = mapOf(
+        "genesis" to "creation.webp",
+        "exodos" to "moses_bush.webp",
+        "leyitikon" to "aaron.webp",
+        "arithmoi" to "moses.webp",
+        "deyteronomion" to "moses.webp",
+        "ihsoys" to "joshua.webp",
+        "kritai" to "gideon.webp",
+        "royth" to "samuel.webp",
+        "basileion-1" to "samuel.webp",
+        "basileion-2" to "david.webp",
+        "basileion-3" to "elijah.webp",
+        "basileion-4" to "elijah.webp",
+        "paraleipomenon-1" to "temple_prophets.webp",
+        "paraleipomenon-2" to "temple_prophets.webp",
+        "esdras-1" to "temple_prophets.webp",
+        "esdras-2" to "temple_prophets.webp",
+        "neemias" to "temple_prophets.webp",
+        "tobit" to "archangels.webp",
+        "ioydith" to "forefathers.webp",
+        "esthir" to "forefathers.webp",
+        "makkabaion-1" to "maccabees.webp",
+        "makkabaion-2" to "maccabees.webp",
+        "makkabaion-3" to "maccabees.webp",
+        "makkabaion-4" to "maccabees.webp",
+        "psalmoi" to "david.webp",
+        "iob" to "patriarch.webp",
+        "paroimiai" to "solomon.webp",
+        "ekklisiastis" to "solomon.webp",
+        "asma" to "solomon.webp",
+        "sofia" to "sophia.webp",
+        "seirax" to "sophia.webp",
+        "osie" to "hosea.webp",
+        "amos" to "amos.webp",
+        "mixaias" to "micah.webp",
+        "ioil" to "joel.webp",
+        "obdioy" to "obadiah.webp",
+        "ionas" to "jonah.webp",
+        "naoym" to "nahum.webp",
+        "ambakoym" to "habakkuk.webp",
+        "sofonias" to "zephaniah.webp",
+        "aggaios" to "haggai.webp",
+        "zaxarias" to "zechariah.webp",
+        "malaxias" to "malachi.webp",
+        "isaias" to "isaiah.webp",
+        "ieremias" to "jeremiah.webp",
+        "baroyx" to "baruch.webp",
+        "thrinoi" to "jeremiah.webp",
+        "epistoli" to "jeremiah.webp",
+        "iezekiil" to "ezekiel.webp",
+        "daniil" to "daniel.webp"
+    )
+
+    fun assetFor(slug: String): String = bySlug[slug] ?: "creation.webp"
 }
 
 data class Verse(

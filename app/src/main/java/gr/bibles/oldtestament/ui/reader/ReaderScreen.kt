@@ -47,7 +47,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -114,7 +113,7 @@ import gr.bibles.oldtestament.ui.ReaderUiState
 import gr.bibles.oldtestament.ui.books.BookIntroDialog
 import gr.bibles.oldtestament.ui.books.ChapterPickerSheet
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
-import gr.bibles.oldtestament.ui.components.boundaryTabSwipe
+import gr.bibles.oldtestament.ui.components.NestedInnerPager
 import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
@@ -144,9 +143,7 @@ fun ReaderScreen(
     onToggleBookmark: (Verse) -> Unit,
     onVisibleVerseChanged: (Int) -> Unit,
     onClearTargetScroll: () -> Unit,
-    onOpenTextOptions: () -> Unit,
-    onSwipePrevTab: (() -> Unit)? = null,
-    onSwipeNextTab: (() -> Unit)? = null
+    onOpenTextOptions: () -> Unit
 ) {
     val palette = LocalReadingPalette.current
     val haptics = rememberHaptics()
@@ -295,15 +292,9 @@ fun ReaderScreen(
                 .only(WindowInsetsSides.Horizontal)
                 .asPaddingValues()
 
-            HorizontalPager(
+            NestedInnerPager(
                 state = pagerState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .boundaryTabSwipe(
-                        pagerState = pagerState,
-                        onSwipePrevTab = onSwipePrevTab,
-                        onSwipeNextTab = onSwipeNextTab
-                    )
+                modifier = Modifier.fillMaxSize()
             ) { page ->
                 val pageMode = modes[page]
                 val pageListState = listStates[page]

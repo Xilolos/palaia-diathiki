@@ -14,12 +14,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -32,7 +29,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -41,7 +37,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -71,13 +66,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.displayCutoutPadding
 import gr.bibles.oldtestament.data.Book
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.displayCutoutPadding
 import gr.bibles.oldtestament.data.BookCategory
 import gr.bibles.oldtestament.data.GreekNormalizer
 import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.ui.components.EditorialSearchField
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
-import gr.bibles.oldtestament.ui.components.boundaryTabSwipe
+import gr.bibles.oldtestament.ui.components.NestedInnerPager
 import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
@@ -100,9 +101,7 @@ fun BooksScreen(
     currentChapter: Int,
     showContinueReading: Boolean,
     onContinueReading: () -> Unit,
-    onSelectBookChapter: (bookId: Int, chapter: Int) -> Unit,
-    onSwipePrevTab: (() -> Unit)? = null,
-    onSwipeNextTab: (() -> Unit)? = null
+    onOpenBookDetail: (bookId: Int) -> Unit
 ) {
     val palette = LocalReadingPalette.current
     val haptics = rememberHaptics()
@@ -111,15 +110,6 @@ fun BooksScreen(
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
     var lastProgrammaticPage by remember { mutableIntStateOf(-1) }
     var filterQuery by rememberSaveable { mutableStateOf("") }
-    var activePickerBookId by rememberSaveable { mutableStateOf<Int?>(null) }
-    var introBookId by rememberSaveable { mutableStateOf<Int?>(null) }
-
-    val activePickerBook = remember(books, activePickerBookId) {
-        activePickerBookId?.let { id -> books.firstOrNull { it.id == id } }
-    }
-    val introBook = remember(books, introBookId) {
-        introBookId?.let { id -> books.firstOrNull { it.id == id } }
-    }
 
     BackHandler(enabled = filterQuery.isNotBlank()) {
         filterQuery = ""
@@ -183,16 +173,11 @@ fun BooksScreen(
             modifier = Modifier.padding(horizontal = 8.dp)
         )
 
-        HorizontalPager(
+        NestedInnerPager(
             state = pagerState,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .boundaryTabSwipe(
-                    pagerState = pagerState,
-                    onSwipePrevTab = onSwipePrevTab,
-                    onSwipeNextTab = onSwipeNextTab
-                )
         ) { page ->
             val tab = tabs[page]
             val tabBooks = remember(books, tab, normalizedQuery) {
@@ -270,11 +255,7 @@ fun BooksScreen(
                                 .defaultMinSize(minHeight = 56.dp)
                                 .clickable {
                                     haptics.tick()
-                                    if (book.chapterCount == 1) {
-                                        onSelectBookChapter(book.id, 1)
-                                    } else {
-                                        activePickerBookId = book.id
-                                    }
+                                    onOpenBookDetail(book.id)
                                 }
                                 .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -329,20 +310,6 @@ fun BooksScreen(
                                 modifier = Modifier.padding(end = 4.dp)
                             )
 
-                            if (book.introText.isNotBlank()) {
-                                IconButton(
-                                    onClick = { introBookId = book.id },
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Info,
-                                        contentDescription = "Εισαγωγή βιβλίου",
-                                        tint = palette.secondaryInk,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
@@ -359,29 +326,6 @@ fun BooksScreen(
                 }
             }
         }
-    }
-
-    activePickerBook?.let { book ->
-        ChapterPickerSheet(
-            book = book,
-            currentChapter = if (currentBook?.id == book.id) currentChapter else null,
-            onDismiss = { activePickerBookId = null },
-            onSelectChapter = { ch ->
-                activePickerBookId = null
-                onSelectBookChapter(book.id, ch)
-            },
-            onOpenIntro = {
-                activePickerBookId = null
-                introBookId = book.id
-            }
-        )
-    }
-
-    introBook?.let { book ->
-        BookIntroDialog(
-            book = book,
-            onDismiss = { introBookId = null }
-        )
     }
 }
 
@@ -625,7 +569,7 @@ private fun BooksScreenPreview() {
             currentChapter = 3,
             showContinueReading = true,
             onContinueReading = {},
-            onSelectBookChapter = { _, _ -> }
+            onOpenBookDetail = {}
         )
     }
 }

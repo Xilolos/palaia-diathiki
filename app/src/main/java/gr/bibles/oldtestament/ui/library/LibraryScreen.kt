@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -76,7 +75,7 @@ import gr.bibles.oldtestament.data.ReadingHistoryEntity
 import gr.bibles.oldtestament.data.ReadingMode
 import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
-import gr.bibles.oldtestament.ui.components.boundaryTabSwipe
+import gr.bibles.oldtestament.ui.components.NestedInnerPager
 import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.reader.TextOptionsControls
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
@@ -121,8 +120,6 @@ fun LibraryScreen(
     onCheckUpdates: () -> Unit,
     onDownloadUpdate: (ReleaseInfo) -> Unit,
     onInstallApk: (File) -> Unit,
-    onSwipePrevTab: (() -> Unit)? = null,
-    onSwipeNextTab: (() -> Unit)? = null,
     initialTab: LibraryTab = LibraryTab.SAVED
 ) {
     val palette = LocalReadingPalette.current
@@ -184,16 +181,11 @@ fun LibraryScreen(
             )
         }
 
-        HorizontalPager(
+        NestedInnerPager(
             state = pagerState,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .boundaryTabSwipe(
-                    pagerState = pagerState,
-                    onSwipePrevTab = onSwipePrevTab,
-                    onSwipeNextTab = onSwipeNextTab
-                )
         ) { page ->
             val tab = tabs[page]
             when (tab) {
