@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +57,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -70,8 +73,8 @@ import gr.bibles.oldtestament.data.ReadingMode
 import gr.bibles.oldtestament.ui.books.BookDetailScreen
 import gr.bibles.oldtestament.ui.books.BooksScreen
 import gr.bibles.oldtestament.ui.components.FloatingNavBar
+import gr.bibles.oldtestament.ui.components.LocalOuterTabPagerState
 import gr.bibles.oldtestament.ui.components.NavDestination
-import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.library.LibraryScreen
 import gr.bibles.oldtestament.ui.reader.ReaderScreen
 import gr.bibles.oldtestament.ui.reader.TextOptionsSheet
@@ -95,7 +98,8 @@ fun OldTestamentApp(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val density = LocalDensity.current
-    val haptics = rememberHaptics()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val books by viewModel.books.collectAsStateWithLifecycle()
@@ -134,6 +138,11 @@ fun OldTestamentApp(
         lastRenderedDetailBook = detailBook
     }
 
+    fun dismissKeyboardAndFocus() {
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+    }
+
     fun animateToMainPage(targetPage: Int) {
         if (mainPagerState.currentPage == targetPage && !mainPagerState.isScrollInProgress) return
         val distance = abs(targetPage - mainPagerState.currentPage).coerceAtLeast(1)
@@ -162,6 +171,7 @@ fun OldTestamentApp(
     var mainTouchDeltaY by remember { mutableFloatStateOf(0f) }
 
     fun navigateTo(dest: NavDestination) {
+        dismissKeyboardAndFocus()
         if (dest == NavDestination.READER) {
             readerChromeVisible = true
         }
@@ -178,17 +188,27 @@ fun OldTestamentApp(
     }
 
     LaunchedEffect(mainPagerState) {
+        snapshotFlow { mainPagerState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { scrolling ->
+                if (scrolling) {
+                    dismissKeyboardAndFocus()
+                }
+            }
+    }
+
+    LaunchedEffect(mainPagerState) {
         var previousPage = mainPagerState.settledPage
         snapshotFlow { mainPagerState.settledPage }
             .distinctUntilChanged()
             .collect { page ->
                 if (page != previousPage) {
                     previousPage = page
+                    dismissKeyboardAndFocus()
                     val wasProgrammatic = (page == lastProgrammaticMainPage)
                     if (wasProgrammatic) {
                         lastProgrammaticMainPage = -1
                     } else {
-                        haptics.tick()
                         val swipedDest = destinations[page]
                         if (swipedDest == NavDestination.READER) {
                             readerChromeVisible = true
@@ -250,7 +270,6 @@ fun OldTestamentApp(
                 detailTouchDeltaY = ((event.touchY - startY) / 22f).coerceIn(-12f, 12f)
                 detailBackAnim.snapTo(event.progress)
             }
-            haptics.tick()
             detailExitFromPredictive = true
             detailExitAnim.animateTo(
                 targetValue = 1f,
@@ -367,127 +386,130 @@ fun OldTestamentApp(
                     }
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    HorizontalPager(
-                        state = mainPagerState,
-                        beyondViewportPageCount = 1,
-                        userScrollEnabled = detailBook == null,
-                        flingBehavior = PagerDefaults.flingBehavior(
+                    CompositionLocalProvider(LocalOuterTabPagerState provides mainPagerState) {
+                        HorizontalPager(
                             state = mainPagerState,
-                            snapPositionalThreshold = 0.25f
-                        ),
-                        modifier = Modifier.fillMaxSize()
-                    ) { page ->
-                        when (destinations[page]) {
-                            NavDestination.BOOKS -> {
-                                BooksScreen(
-                                    books = books,
-                                    currentBook = readerState.currentBook,
-                                    currentChapter = readerState.currentChapter,
-                                    showContinueReading = settings.hasStartedReading,
-                                    onContinueReading = { navigateTo(NavDestination.READER) },
-                                    onOpenBookDetail = { bookId ->
-                                        scope.launch {
-                                            detailBackAnim.snapTo(0f)
-                                            detailExitAnim.snapTo(0f)
-                                            detailTouchDeltaY = 0f
-                                            detailExitFromPredictive = false
-                                            detailBookId = bookId
+                            beyondViewportPageCount = 1,
+                            userScrollEnabled = detailBook == null,
+                            flingBehavior = PagerDefaults.flingBehavior(
+                                state = mainPagerState,
+                                snapPositionalThreshold = 0.25f
+                            ),
+                            modifier = Modifier.fillMaxSize()
+                        ) { page ->
+                            when (destinations[page]) {
+                                NavDestination.BOOKS -> {
+                                    BooksScreen(
+                                        books = books,
+                                        currentBook = readerState.currentBook,
+                                        currentChapter = readerState.currentChapter,
+                                        showContinueReading = settings.hasStartedReading,
+                                        onContinueReading = { navigateTo(NavDestination.READER) },
+                                        onOpenBookDetail = { bookId ->
+                                            dismissKeyboardAndFocus()
+                                            scope.launch {
+                                                detailBackAnim.snapTo(0f)
+                                                detailExitAnim.snapTo(0f)
+                                                detailTouchDeltaY = 0f
+                                                detailExitFromPredictive = false
+                                                detailBookId = bookId
+                                            }
                                         }
-                                    }
-                                )
-                            }
+                                    )
+                                }
 
-                            NavDestination.READER -> {
-                                ReaderScreen(
-                                    uiState = readerState,
-                                    books = books,
-                                    settings = settings,
-                                    bookmarkedVerses = chapterBookmarkedVerses,
-                                    chromeVisible = readerChromeVisible,
-                                    onChromeVisibilityChange = { readerChromeVisible = it },
-                                    onReadingModeChange = viewModel::setReadingMode,
-                                    onOpenBookChapter = { bookId, ch ->
-                                        viewModel.openChapter(bookId, ch, scrollToVerse = 1)
-                                    },
-                                    onPreviousChapter = viewModel::goPreviousChapter,
-                                    onNextChapter = viewModel::goNextChapter,
-                                    hasPreviousChapter = viewModel.hasPreviousChapter(),
-                                    hasNextChapter = viewModel.hasNextChapter(),
-                                    onToggleBookmark = viewModel::toggleBookmark,
-                                    onVisibleVerseChanged = viewModel::updateVisibleVerse,
-                                    onClearTargetScroll = viewModel::clearTargetScrollVerse,
-                                    onOpenTextOptions = { showTextOptions = true }
-                                )
-                            }
+                                NavDestination.READER -> {
+                                    ReaderScreen(
+                                        uiState = readerState,
+                                        books = books,
+                                        settings = settings,
+                                        bookmarkedVerses = chapterBookmarkedVerses,
+                                        chromeVisible = readerChromeVisible,
+                                        onChromeVisibilityChange = { readerChromeVisible = it },
+                                        onReadingModeChange = viewModel::setReadingMode,
+                                        onOpenBookChapter = { bookId, ch ->
+                                            viewModel.openChapter(bookId, ch, scrollToVerse = 1)
+                                        },
+                                        onPreviousChapter = viewModel::goPreviousChapter,
+                                        onNextChapter = viewModel::goNextChapter,
+                                        hasPreviousChapter = viewModel.hasPreviousChapter(),
+                                        hasNextChapter = viewModel.hasNextChapter(),
+                                        onToggleBookmark = viewModel::toggleBookmark,
+                                        onVisibleVerseChanged = viewModel::updateVisibleVerse,
+                                        onClearTargetScroll = viewModel::clearTargetScrollVerse,
+                                        onOpenTextOptions = { showTextOptions = true }
+                                    )
+                                }
 
-                            NavDestination.SEARCH -> {
-                                SearchScreen(
-                                    uiState = searchState,
-                                    books = books,
-                                    onQueryChange = viewModel::updateSearchQuery,
-                                    onScopeChange = viewModel::updateSearchScope,
-                                    onBookFilterChange = viewModel::updateSearchBookFilter,
-                                    onResultClick = { hit ->
-                                        viewModel.openChapter(
-                                            bookId = hit.bookId,
-                                            chapter = hit.chapter,
-                                            scrollToVerse = hit.verseNumber,
-                                            switchMode = hit.matchedMode
-                                        )
-                                        navigateTo(NavDestination.READER)
-                                    }
-                                )
-                            }
-
-                            NavDestination.LIBRARY -> {
-                                LibraryScreen(
-                                    bookmarks = bookmarks,
-                                    history = history,
-                                    settings = settings,
-                                    effectiveGithubRepo = viewModel.effectiveGithubRepo(),
-                                    updateState = updateState,
-                                    onOpenBookmark = { bm ->
-                                        val mode = runCatching { ReadingMode.valueOf(bm.readingMode) }.getOrNull()
-                                        viewModel.openChapter(
-                                            bookId = bm.bookId,
-                                            chapter = bm.chapter,
-                                            scrollToVerse = bm.verse,
-                                            switchMode = mode
-                                        )
-                                        navigateTo(NavDestination.READER)
-                                    },
-                                    onDeleteBookmark = viewModel::removeBookmark,
-                                    onOpenHistory = { entry ->
-                                        viewModel.openChapter(entry.bookId, entry.chapter, scrollToVerse = entry.verse)
-                                        navigateTo(NavDestination.READER)
-                                    },
-                                    onClearHistory = viewModel::clearHistory,
-                                    onThemeChange = viewModel::setTheme,
-                                    onFollowSystemThemeChange = viewModel::setFollowSystemTheme,
-                                    onAutoDarkThemeChange = viewModel::setAutoDarkTheme,
-                                    onAccentOptionChange = viewModel::setAccentOption,
-                                    onFontChange = viewModel::setFontFamily,
-                                    onFontSizeChange = viewModel::setFontSize,
-                                    onLineHeightChange = viewModel::setLineHeight,
-                                    onJustifyChange = viewModel::setJustify,
-                                    onShowVerseNumbersChange = viewModel::setShowVerseNumbers,
-                                    onKeepScreenOnChange = viewModel::setKeepScreenOn,
-                                    onParallelVisibilityChange = viewModel::setParallelVisibility,
-                                    onSaveGithubRepo = viewModel::setGithubRepoOverride,
-                                    onAutoCheckUpdatesChange = viewModel::setAutoCheckUpdates,
-                                    onCheckUpdates = viewModel::checkForUpdates,
-                                    onDownloadUpdate = viewModel::downloadUpdate,
-                                    onInstallApk = { file ->
-                                        val launched = viewModel.updater.installApk(file)
-                                        if (!launched) {
-                                            Toast.makeText(
-                                                context,
-                                                "Ενεργοποιήστε την άδεια εγκατάστασης από άγνωστες πηγές και πατήστε ξανά.",
-                                                Toast.LENGTH_LONG
-                                            ).show()
+                                NavDestination.SEARCH -> {
+                                    SearchScreen(
+                                        uiState = searchState,
+                                        books = books,
+                                        onQueryChange = viewModel::updateSearchQuery,
+                                        onScopeChange = viewModel::updateSearchScope,
+                                        onBookFilterChange = viewModel::updateSearchBookFilter,
+                                        onResultClick = { hit ->
+                                            viewModel.openChapter(
+                                                bookId = hit.bookId,
+                                                chapter = hit.chapter,
+                                                scrollToVerse = hit.verseNumber,
+                                                switchMode = hit.matchedMode
+                                            )
+                                            navigateTo(NavDestination.READER)
                                         }
-                                    }
-                                )
+                                    )
+                                }
+
+                                NavDestination.LIBRARY -> {
+                                    LibraryScreen(
+                                        bookmarks = bookmarks,
+                                        history = history,
+                                        settings = settings,
+                                        effectiveGithubRepo = viewModel.effectiveGithubRepo(),
+                                        updateState = updateState,
+                                        onOpenBookmark = { bm ->
+                                            val mode = runCatching { ReadingMode.valueOf(bm.readingMode) }.getOrNull()
+                                            viewModel.openChapter(
+                                                bookId = bm.bookId,
+                                                chapter = bm.chapter,
+                                                scrollToVerse = bm.verse,
+                                                switchMode = mode
+                                            )
+                                            navigateTo(NavDestination.READER)
+                                        },
+                                        onDeleteBookmark = viewModel::removeBookmark,
+                                        onOpenHistory = { entry ->
+                                            viewModel.openChapter(entry.bookId, entry.chapter, scrollToVerse = entry.verse)
+                                            navigateTo(NavDestination.READER)
+                                        },
+                                        onClearHistory = viewModel::clearHistory,
+                                        onThemeChange = viewModel::setTheme,
+                                        onFollowSystemThemeChange = viewModel::setFollowSystemTheme,
+                                        onAutoDarkThemeChange = viewModel::setAutoDarkTheme,
+                                        onAccentOptionChange = viewModel::setAccentOption,
+                                        onFontChange = viewModel::setFontFamily,
+                                        onFontSizeChange = viewModel::setFontSize,
+                                        onLineHeightChange = viewModel::setLineHeight,
+                                        onJustifyChange = viewModel::setJustify,
+                                        onShowVerseNumbersChange = viewModel::setShowVerseNumbers,
+                                        onKeepScreenOnChange = viewModel::setKeepScreenOn,
+                                        onParallelVisibilityChange = viewModel::setParallelVisibility,
+                                        onSaveGithubRepo = viewModel::setGithubRepoOverride,
+                                        onAutoCheckUpdatesChange = viewModel::setAutoCheckUpdates,
+                                        onCheckUpdates = viewModel::checkForUpdates,
+                                        onDownloadUpdate = viewModel::downloadUpdate,
+                                        onInstallApk = { file ->
+                                            val launched = viewModel.updater.installApk(file)
+                                            if (!launched) {
+                                                Toast.makeText(
+                                                    context,
+                                                    "Ενεργοποιήστε την άδεια εγκατάστασης από άγνωστες πηγές και πατήστε ξανά.",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

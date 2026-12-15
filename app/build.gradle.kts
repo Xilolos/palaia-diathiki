@@ -16,8 +16,8 @@ android {
         applicationId = "gr.bibles.oldtestament"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.1.1"
+        versionCode = 11
+        versionName = "1.1.2"
 
         buildConfigField("String", "GITHUB_REPO", "\"$githubRepoProp\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

@@ -60,7 +60,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -79,7 +82,8 @@ import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.ui.components.EditorialSearchField
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
 import gr.bibles.oldtestament.ui.components.NestedInnerPager
-import gr.bibles.oldtestament.ui.components.rememberHaptics
+import gr.bibles.oldtestament.ui.components.clearFocusOnTap
+import gr.bibles.oldtestament.ui.components.rememberClearFocusOnDrag
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
@@ -104,7 +108,9 @@ fun BooksScreen(
     onOpenBookDetail: (bookId: Int) -> Unit
 ) {
     val palette = LocalReadingPalette.current
-    val haptics = rememberHaptics()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val clearFocusOnDrag = rememberClearFocusOnDrag()
     val scope = rememberCoroutineScope()
     val tabs = BookCategoryTab.entries
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
@@ -116,17 +122,25 @@ fun BooksScreen(
     }
 
     LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { scrolling ->
+                if (scrolling) {
+                    focusManager.clearFocus(force = true)
+                    keyboardController?.hide()
+                }
+            }
+    }
+
+    LaunchedEffect(pagerState) {
         var previousPage = pagerState.settledPage
         snapshotFlow { pagerState.settledPage }
             .distinctUntilChanged()
             .collect { page ->
                 if (page != previousPage) {
                     previousPage = page
-                    val wasProgrammatic = (page == lastProgrammaticPage)
-                    if (wasProgrammatic) {
+                    if (page == lastProgrammaticPage) {
                         lastProgrammaticPage = -1
-                    } else {
-                        haptics.tick()
                     }
                 }
             }
@@ -138,6 +152,7 @@ fun BooksScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.background)
+            .clearFocusOnTap()
             .statusBarsPadding()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     ) {
@@ -190,7 +205,9 @@ fun BooksScreen(
                 }
             }
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(clearFocusOnDrag),
                 contentPadding = PaddingValues(top = 4.dp, bottom = 116.dp)
             ) {
                 if (showContinueReading && currentBook != null && tab == BookCategoryTab.ALL && filterQuery.isBlank()) {
@@ -199,7 +216,8 @@ fun BooksScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    haptics.tick()
+                                    focusManager.clearFocus(force = true)
+                                    keyboardController?.hide()
                                     onContinueReading()
                                 }
                         ) {
@@ -254,7 +272,8 @@ fun BooksScreen(
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 56.dp)
                                 .clickable {
-                                    haptics.tick()
+                                    focusManager.clearFocus(force = true)
+                                    keyboardController?.hide()
                                     onOpenBookDetail(book.id)
                                 }
                                 .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
@@ -387,7 +406,6 @@ fun ChapterPickerContent(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalReadingPalette.current
-    val haptics = rememberHaptics()
     val config = LocalConfiguration.current
     val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
     val chapters = remember(book.id, book.chapterCount) { (1..book.chapterCount).toList() }
@@ -478,7 +496,6 @@ fun ChapterPickerContent(
                         .height(tileHeight)
                         .clip(RoundedCornerShape(8.dp))
                         .clickable {
-                            haptics.tick()
                             onSelectChapter(ch)
                         },
                     shape = RoundedCornerShape(8.dp),

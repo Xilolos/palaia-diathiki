@@ -8,6 +8,7 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import gr.bibles.oldtestament.ui.components.LocalOuterTabPagerState
 import gr.bibles.oldtestament.ui.components.NestedInnerPager
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -44,35 +46,37 @@ class BoundarySwipeTest {
             outerState = rememberPagerState(initialPage = 1, pageCount = { 3 })
             innerState = rememberPagerState(initialPage = initialInnerPage, pageCount = { 3 })
 
-            HorizontalPager(
-                state = outerState,
-                beyondViewportPageCount = 1,
-                flingBehavior = PagerDefaults.flingBehavior(
+            CompositionLocalProvider(LocalOuterTabPagerState provides outerState) {
+                HorizontalPager(
                     state = outerState,
-                    snapPositionalThreshold = 0.25f
-                ),
-                modifier = Modifier.fillMaxSize()
-            ) { outerPage ->
-                if (outerPage == 1) {
-                    NestedInnerPager(
-                        state = innerState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag("innerPager")
-                    ) { innerPage ->
+                    beyondViewportPageCount = 1,
+                    flingBehavior = PagerDefaults.flingBehavior(
+                        state = outerState,
+                        snapPositionalThreshold = 0.25f
+                    ),
+                    modifier = Modifier.fillMaxSize()
+                ) { outerPage ->
+                    if (outerPage == 1) {
+                        NestedInnerPager(
+                            state = innerState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("innerPager")
+                        ) { innerPage ->
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("Outer $outerPage / Inner $innerPage")
+                            }
+                        }
+                    } else {
                         Box(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("Outer $outerPage / Inner $innerPage")
+                            Text("Outer $outerPage")
                         }
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("Outer $outerPage")
                     }
                 }
             }
@@ -107,14 +111,14 @@ class BoundarySwipeTest {
 
     @OptIn(ExperimentalFoundationApi::class)
     @Test
-    fun atInnerStart_shortNaturalFlickRight_movesOuterToPreviousTab() {
+    fun atInnerStart_lightThumbFlickRight_movesOuterToPreviousTab() {
         val (outerState, innerState) = setUpNestedPagers(initialInnerPage = 0)
 
         composeRule.onNodeWithTag("innerPager").performTouchInput {
             swipe(
-                start = Offset(width * 0.25f, centerY),
+                start = Offset(width * 0.40f, centerY),
                 end = Offset(width * 0.52f, centerY),
-                durationMillis = 120
+                durationMillis = 80
             )
         }
         composeRule.waitForIdle()
@@ -125,14 +129,14 @@ class BoundarySwipeTest {
 
     @OptIn(ExperimentalFoundationApi::class)
     @Test
-    fun atInnerEnd_shortNaturalFlickLeft_movesOuterToNextTab() {
+    fun atInnerEnd_lightThumbFlickLeft_movesOuterToNextTab() {
         val (outerState, innerState) = setUpNestedPagers(initialInnerPage = 2)
 
         composeRule.onNodeWithTag("innerPager").performTouchInput {
             swipe(
-                start = Offset(width * 0.75f, centerY),
+                start = Offset(width * 0.60f, centerY),
                 end = Offset(width * 0.48f, centerY),
-                durationMillis = 120
+                durationMillis = 80
             )
         }
         composeRule.waitForIdle()

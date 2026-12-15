@@ -65,7 +65,6 @@ import gr.bibles.oldtestament.data.Book
 import gr.bibles.oldtestament.data.BookCategory
 import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.ui.components.OrthodoxBannerImage
-import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
@@ -81,7 +80,6 @@ fun BookDetailScreen(
     initialIntroExpanded: Boolean = false
 ) {
     val palette = LocalReadingPalette.current
-    val haptics = rememberHaptics()
     val config = LocalConfiguration.current
     val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -212,7 +210,6 @@ fun BookDetailScreen(
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(palette.highlightSurface)
                                 .clickable {
-                                    haptics.tick()
                                     onSelectChapter(currentChapter)
                                 }
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -255,7 +252,6 @@ fun BookDetailScreen(
                                 .defaultMinSize(minHeight = 48.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable {
-                                    haptics.tick()
                                     introExpanded = !introExpanded
                                 }
                                 .padding(vertical = 10.dp),
@@ -341,7 +337,6 @@ fun BookDetailScreen(
                                     .height(tileHeight)
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable {
-                                        haptics.tick()
                                         onSelectChapter(ch)
                                     },
                                 shape = RoundedCornerShape(8.dp),
@@ -379,7 +374,6 @@ fun BookDetailScreen(
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.36f))
                 .clickable {
-                    haptics.tick()
                     onBack()
                 },
             contentAlignment = Alignment.Center

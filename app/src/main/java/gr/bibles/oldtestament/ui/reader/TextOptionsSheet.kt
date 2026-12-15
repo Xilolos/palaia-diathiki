@@ -54,7 +54,6 @@ import gr.bibles.oldtestament.data.ReaderSettings
 import gr.bibles.oldtestament.data.ReadingFont
 import gr.bibles.oldtestament.data.ReadingMode
 import gr.bibles.oldtestament.data.ReadingTheme
-import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
@@ -183,7 +182,6 @@ fun TextOptionsControls(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalReadingPalette.current
-    val haptics = rememberHaptics()
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -215,7 +213,6 @@ fun TextOptionsControls(
                                 shape = RoundedCornerShape(12.dp)
                             )
                             .clickable {
-                                if (!autoSelected) haptics.tick()
                                 onFollowSystemThemeChange(true)
                             },
                         contentAlignment = Alignment.Center
@@ -283,7 +280,6 @@ fun TextOptionsControls(
                                     shape = RoundedCornerShape(12.dp)
                                 )
                                 .clickable {
-                                    if (!selected) haptics.tick()
                                     onThemeChange(theme)
                                 },
                             contentAlignment = Alignment.Center
@@ -336,7 +332,6 @@ fun TextOptionsControls(
                                         .defaultMinSize(minHeight = 38.dp)
                                         .clip(RoundedCornerShape(11.dp))
                                         .clickable {
-                                            if (!selected) haptics.tick()
                                             onAutoDarkThemeChange(darkTheme)
                                         },
                                     shape = RoundedCornerShape(11.dp),
@@ -389,7 +384,6 @@ fun TextOptionsControls(
                                     shape = CircleShape
                                 )
                                 .clickable {
-                                    if (!selected) haptics.tick()
                                     onAccentOptionChange(option)
                                 },
                             contentAlignment = Alignment.Center
@@ -445,7 +439,6 @@ fun TextOptionsControls(
                                 .defaultMinSize(minHeight = 42.dp)
                                 .clip(RoundedCornerShape(11.dp))
                                 .clickable {
-                                    if (!selected) haptics.tick()
                                     onFontChange(font)
                                 },
                             shape = RoundedCornerShape(11.dp),
@@ -494,7 +487,6 @@ fun TextOptionsControls(
                         .size(44.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
-                            haptics.tick()
                             onFontSizeChange((settings.fontSizeSp - 1f).coerceAtLeast(14f))
                         },
                     contentAlignment = Alignment.Center
@@ -523,7 +515,6 @@ fun TextOptionsControls(
                         .size(44.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
-                            haptics.tick()
                             onFontSizeChange((settings.fontSizeSp + 1f).coerceAtMost(28f))
                         },
                     contentAlignment = Alignment.Center
@@ -561,7 +552,6 @@ fun TextOptionsControls(
                                 .defaultMinSize(minHeight = 40.dp)
                                 .clip(RoundedCornerShape(11.dp))
                                 .clickable {
-                                    if (!selected) haptics.tick()
                                     onLineHeightChange(value)
                                 },
                             shape = RoundedCornerShape(11.dp),
@@ -588,26 +578,17 @@ fun TextOptionsControls(
         OptionToggleRow(
             title = "Πλήρης στοίχιση (Justify)",
             checked = settings.textAlignJustify,
-            onCheckedChange = {
-                haptics.tick()
-                onJustifyChange(it)
-            }
+            onCheckedChange = onJustifyChange
         )
         OptionToggleRow(
             title = "Εμφάνιση αριθμών στίχων",
             checked = settings.showVerseNumbers,
-            onCheckedChange = {
-                haptics.tick()
-                onShowVerseNumbersChange(it)
-            }
+            onCheckedChange = onShowVerseNumbersChange
         )
         OptionToggleRow(
             title = "Διατήρηση οθόνης ανοιχτής",
             checked = settings.keepScreenOn,
-            onCheckedChange = {
-                haptics.tick()
-                onKeepScreenOnChange(it)
-            }
+            onCheckedChange = onKeepScreenOnChange
         )
 
         if (showParallelControls) {
@@ -624,7 +605,6 @@ fun TextOptionsControls(
                         onClick = {
                             val next = !settings.parallelShowOriginal
                             if (next || settings.parallelShowKolitsaras || settings.parallelShowTrempelas) {
-                                haptics.tick()
                                 onParallelVisibilityChange(next, settings.parallelShowKolitsaras, settings.parallelShowTrempelas)
                             }
                         },
@@ -636,7 +616,6 @@ fun TextOptionsControls(
                         onClick = {
                             val next = !settings.parallelShowKolitsaras
                             if (next || settings.parallelShowOriginal || settings.parallelShowTrempelas) {
-                                haptics.tick()
                                 onParallelVisibilityChange(settings.parallelShowOriginal, next, settings.parallelShowTrempelas)
                             }
                         },
@@ -648,7 +627,6 @@ fun TextOptionsControls(
                         onClick = {
                             val next = !settings.parallelShowTrempelas
                             if (next || settings.parallelShowOriginal || settings.parallelShowKolitsaras) {
-                                haptics.tick()
                                 onParallelVisibilityChange(settings.parallelShowOriginal, settings.parallelShowKolitsaras, next)
                             }
                         },

@@ -48,6 +48,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -63,7 +66,8 @@ import gr.bibles.oldtestament.ui.SearchUiState
 import gr.bibles.oldtestament.ui.components.EditorialSearchField
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
 import gr.bibles.oldtestament.ui.components.NestedInnerPager
-import gr.bibles.oldtestament.ui.components.rememberHaptics
+import gr.bibles.oldtestament.ui.components.clearFocusOnTap
+import gr.bibles.oldtestament.ui.components.rememberClearFocusOnDrag
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
@@ -81,7 +85,9 @@ fun SearchScreen(
     onResultClick: (SearchResult) -> Unit
 ) {
     val palette = LocalReadingPalette.current
-    val haptics = rememberHaptics()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val clearFocusOnDrag = rememberClearFocusOnDrag()
     val scope = rememberCoroutineScope()
     val scopes = SearchScope.entries
     val pagerState = rememberPagerState(
@@ -102,18 +108,25 @@ fun SearchScreen(
     }
 
     LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { scrolling ->
+                if (scrolling) {
+                    focusManager.clearFocus(force = true)
+                    keyboardController?.hide()
+                }
+            }
+    }
+
+    LaunchedEffect(pagerState) {
         var previousPage = pagerState.settledPage
         snapshotFlow { pagerState.settledPage }
             .distinctUntilChanged()
             .collect { page ->
                 if (page != previousPage) {
                     previousPage = page
-                    val wasProgrammatic = (page == lastProgrammaticPage)
-                    if (wasProgrammatic) lastProgrammaticPage = -1
+                    if (page == lastProgrammaticPage) lastProgrammaticPage = -1
                     val newScope = scopes[page]
-                    if (!wasProgrammatic && newScope != uiState.scope) {
-                        haptics.tick()
-                    }
                     if (newScope != uiState.scope) {
                         onScopeChange(newScope)
                     }
@@ -125,6 +138,7 @@ fun SearchScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.background)
+            .clearFocusOnTap()
             .statusBarsPadding()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     ) {
@@ -265,14 +279,20 @@ fun SearchScreen(
                 }
                 else -> {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .nestedScroll(clearFocusOnDrag),
                         contentPadding = PaddingValues(top = 2.dp, bottom = 116.dp)
                     ) {
                         items(uiState.results, key = { "${it.verseId}_${it.matchedMode.name}" }) { item ->
                             SearchResultRow(
                                 result = item,
                                 query = uiState.query,
-                                onClick = { onResultClick(item) }
+                                onClick = {
+                                    focusManager.clearFocus(force = true)
+                                    keyboardController?.hide()
+                                    onResultClick(item)
+                                }
                             )
                         }
                     }

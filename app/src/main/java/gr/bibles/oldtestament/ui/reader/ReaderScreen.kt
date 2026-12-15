@@ -209,9 +209,6 @@ fun ReaderScreen(
                     val wasProgrammatic = (page == lastProgrammaticPage)
                     if (wasProgrammatic) lastProgrammaticPage = -1
                     val mode = modes[page]
-                    if (!wasProgrammatic && mode != settings.readingMode) {
-                        haptics.tick()
-                    }
                     if (mode != settings.readingMode) {
                         onReadingModeChange(mode)
                     }
@@ -416,14 +413,8 @@ fun ReaderScreen(
                             ChapterFooterNav(
                                 hasPrevious = hasPreviousChapter,
                                 hasNext = hasNextChapter,
-                                onPrevious = {
-                                    haptics.tick()
-                                    onPreviousChapter()
-                                },
-                                onNext = {
-                                    haptics.tick()
-                                    onNextChapter()
-                                }
+                                onPrevious = onPreviousChapter,
+                                onNext = onNextChapter
                             )
                         }
                     }
@@ -449,7 +440,6 @@ fun ReaderScreen(
                 readingMode = activeMode,
                 isLandscape = isLandscape,
                 onBookChapterClick = {
-                    haptics.tick()
                     val book = uiState.currentBook
                     if (book != null && book.chapterCount > 1) {
                         showChapterPicker = true
@@ -458,13 +448,9 @@ fun ReaderScreen(
                     }
                 },
                 onOpenIntro = {
-                    haptics.tick()
                     showBookIntro = true
                 },
-                onOpenTextOptions = {
-                    haptics.tick()
-                    onOpenTextOptions()
-                },
+                onOpenTextOptions = onOpenTextOptions,
                 onSelectMode = { mode ->
                     lastProgrammaticPage = mode.ordinal
                     scope.launch {

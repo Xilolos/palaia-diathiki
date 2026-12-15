@@ -76,7 +76,6 @@ import gr.bibles.oldtestament.data.ReadingMode
 import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
 import gr.bibles.oldtestament.ui.components.NestedInnerPager
-import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.reader.TextOptionsControls
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
@@ -123,7 +122,6 @@ fun LibraryScreen(
     initialTab: LibraryTab = LibraryTab.SAVED
 ) {
     val palette = LocalReadingPalette.current
-    val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val tabs = LibraryTab.entries
     val pagerState = rememberPagerState(
@@ -140,11 +138,8 @@ fun LibraryScreen(
             .collect { page ->
                 if (page != previousPage) {
                     previousPage = page
-                    val wasProgrammatic = (page == lastProgrammaticPage)
-                    if (wasProgrammatic) {
+                    if (page == lastProgrammaticPage) {
                         lastProgrammaticPage = -1
-                    } else {
-                        haptics.tick()
                     }
                 }
             }
@@ -223,7 +218,6 @@ fun LibraryScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
-                                            haptics.tick()
                                             onOpenBookmark(bm)
                                         }
                                 ) {
@@ -318,7 +312,6 @@ fun LibraryScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
-                                            haptics.tick()
                                             onOpenHistory(entry)
                                         }
                                 ) {
@@ -493,7 +486,6 @@ fun LibraryScreen(
                                             .fillMaxWidth()
                                             .defaultMinSize(minHeight = 44.dp)
                                             .clickable {
-                                                haptics.tick()
                                                 onAutoCheckUpdatesChange(!settings.autoCheckUpdates)
                                             },
                                         verticalAlignment = Alignment.CenterVertically,
@@ -507,10 +499,7 @@ fun LibraryScreen(
                                         )
                                         Switch(
                                             checked = settings.autoCheckUpdates,
-                                            onCheckedChange = {
-                                                haptics.tick()
-                                                onAutoCheckUpdatesChange(it)
-                                            },
+                                            onCheckedChange = onAutoCheckUpdatesChange,
                                             colors = SwitchDefaults.colors(
                                                 checkedThumbColor = palette.onAccent,
                                                 checkedTrackColor = palette.accent,
@@ -523,7 +512,6 @@ fun LibraryScreen(
 
                                     Button(
                                         onClick = {
-                                            haptics.tick()
                                             onSaveGithubRepo(repoInput)
                                             onCheckUpdates()
                                         },
