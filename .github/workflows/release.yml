@@ -24,20 +24,20 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Decode release keystore (if configured)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+      - name: Decode release keystore and build release APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > app/release.jks
-
-      - name: Build release APK
-        env:
-          KEYSTORE_PATH: ${{ secrets.KEYSTORE_BASE64 != '' && 'release.jks' || '' }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf "%s" "$KEYSTORE_BASE64" | base64 -d > app/release.jks
+            export KEYSTORE_PATH="release.jks"
+          else
+            export KEYSTORE_PATH=""
+          fi
+          ./gradlew assembleRelease
 
       - name: Prepare release artifacts & SHA-256
         run: |
