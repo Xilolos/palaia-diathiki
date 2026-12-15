@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            var isDark by remember { mutableStateOf(false) }
+            var isDark by remember { mutableStateOf<Boolean?>(null) }
 
             OldTestamentApp(
                 onThemeDarkChanged = { dark ->

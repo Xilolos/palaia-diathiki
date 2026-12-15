@@ -1,12 +1,5 @@
 package gr.bibles.oldtestament.ui.library
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,15 +8,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -47,10 +47,15 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
@@ -78,6 +83,8 @@ import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
 import gr.bibles.oldtestament.ui.theme.toFontFamily
 import gr.bibles.oldtestament.updater.ReleaseInfo
 import gr.bibles.oldtestament.updater.UpdateState
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import java.io.File
 
 enum class LibraryTab(val label: String) {
@@ -113,14 +120,38 @@ fun LibraryScreen(
 ) {
     val palette = LocalReadingPalette.current
     val haptics = rememberHaptics()
-    var selectedTab by remember { mutableStateOf(initialTab) }
-    var repoInput by remember(effectiveGithubRepo) { mutableStateOf(effectiveGithubRepo) }
+    val scope = rememberCoroutineScope()
+    val tabs = LibraryTab.entries
+    val pagerState = rememberPagerState(
+        initialPage = initialTab.ordinal,
+        pageCount = { tabs.size }
+    )
+    var lastProgrammaticPage by remember { mutableIntStateOf(-1) }
+    var repoInput by rememberSaveable(effectiveGithubRepo) { mutableStateOf(effectiveGithubRepo) }
+
+    LaunchedEffect(pagerState) {
+        var previousPage = pagerState.settledPage
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { page ->
+                if (page != previousPage) {
+                    previousPage = page
+                    val wasProgrammatic = (page == lastProgrammaticPage)
+                    if (wasProgrammatic) {
+                        lastProgrammaticPage = -1
+                    } else {
+                        haptics.tick()
+                    }
+                }
+            }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.background)
             .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     ) {
         Column(
             modifier = Modifier.fillMaxWidth()
@@ -135,24 +166,24 @@ fun LibraryScreen(
             )
 
             EditorialUnderlineTabs(
-                items = LibraryTab.entries,
-                selected = selectedTab,
+                items = tabs,
+                selected = tabs[pagerState.currentPage],
                 labelOf = { it.label },
-                onSelect = { selectedTab = it },
+                onSelect = { tab ->
+                    lastProgrammaticPage = tab.ordinal
+                    scope.launch { pagerState.animateScrollToPage(tab.ordinal) }
+                },
                 modifier = Modifier.padding(horizontal = 12.dp)
             )
         }
 
-        AnimatedContent(
-            targetState = selectedTab,
-            transitionSpec = {
-                val forward = targetState.ordinal > initialState.ordinal
-                (slideInHorizontally(tween(220)) { if (forward) it / 5 else -it / 5 } + fadeIn(tween(180)))
-                    .togetherWith(slideOutHorizontally(tween(180)) { if (forward) -it / 5 else it / 5 } + fadeOut(tween(140)))
-            },
-            label = "libraryTabSlide",
-            modifier = Modifier.fillMaxSize()
-        ) { tab ->
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) { page ->
+            val tab = tabs[page]
             when (tab) {
                 LibraryTab.SAVED -> {
                     LazyColumn(

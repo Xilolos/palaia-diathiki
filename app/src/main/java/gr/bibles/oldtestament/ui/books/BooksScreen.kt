@@ -1,12 +1,7 @@
 package gr.bibles.oldtestament.ui.books
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,21 +11,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,13 +52,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -73,6 +81,8 @@ import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
 import gr.bibles.oldtestament.ui.theme.OldTestamentTheme
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 private enum class BookCategoryTab(val category: BookCategory?, val label: String) {
     ALL(null, "Όλα"),
@@ -92,27 +102,50 @@ fun BooksScreen(
 ) {
     val palette = LocalReadingPalette.current
     val haptics = rememberHaptics()
-    var selectedTab by remember { mutableStateOf(BookCategoryTab.ALL) }
-    var filterQuery by remember { mutableStateOf("") }
-    var activePickerBook by remember { mutableStateOf<Book?>(null) }
-    var introBook by remember { mutableStateOf<Book?>(null) }
+    val scope = rememberCoroutineScope()
+    val tabs = BookCategoryTab.entries
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
+    var lastProgrammaticPage by remember { mutableIntStateOf(-1) }
+    var filterQuery by rememberSaveable { mutableStateOf("") }
+    var activePickerBookId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var introBookId by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    val activePickerBook = remember(books, activePickerBookId) {
+        activePickerBookId?.let { id -> books.firstOrNull { it.id == id } }
+    }
+    val introBook = remember(books, introBookId) {
+        introBookId?.let { id -> books.firstOrNull { it.id == id } }
+    }
+
+    BackHandler(enabled = filterQuery.isNotBlank()) {
+        filterQuery = ""
+    }
+
+    LaunchedEffect(pagerState) {
+        var previousPage = pagerState.settledPage
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { page ->
+                if (page != previousPage) {
+                    previousPage = page
+                    val wasProgrammatic = (page == lastProgrammaticPage)
+                    if (wasProgrammatic) {
+                        lastProgrammaticPage = -1
+                    } else {
+                        haptics.tick()
+                    }
+                }
+            }
+    }
 
     val normalizedQuery = remember(filterQuery) { GreekNormalizer.normalize(filterQuery) }
-    val filteredBooks = remember(books, selectedTab, normalizedQuery) {
-        books.filter { book ->
-            val matchesCat = selectedTab.category == null || book.category == selectedTab.category
-            val matchesSearch = normalizedQuery.isBlank() ||
-                GreekNormalizer.normalize(book.title).contains(normalizedQuery) ||
-                GreekNormalizer.normalize(book.shortTitle).contains(normalizedQuery)
-            matchesCat && matchesSearch
-        }
-    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.background)
             .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     ) {
         Column(
             modifier = Modifier
@@ -136,23 +169,23 @@ fun BooksScreen(
         }
 
         EditorialUnderlineTabs(
-            items = BookCategoryTab.entries,
-            selected = selectedTab,
+            items = tabs,
+            selected = tabs[pagerState.currentPage],
             labelOf = { it.label },
-            onSelect = { selectedTab = it },
+            onSelect = { tab ->
+                lastProgrammaticPage = tab.ordinal
+                scope.launch { pagerState.animateScrollToPage(tab.ordinal) }
+            },
             modifier = Modifier.padding(horizontal = 8.dp)
         )
 
-        AnimatedContent(
-            targetState = selectedTab,
-            transitionSpec = {
-                val forward = targetState.ordinal > initialState.ordinal
-                (slideInHorizontally(tween(210)) { if (forward) it / 5 else -it / 5 } + fadeIn(tween(180)))
-                    .togetherWith(slideOutHorizontally(tween(170)) { if (forward) -it / 5 else it / 5 } + fadeOut(tween(140)))
-            },
-            label = "bookCategorySlide",
-            modifier = Modifier.fillMaxSize()
-        ) { tab ->
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) { page ->
+            val tab = tabs[page]
             val tabBooks = remember(books, tab, normalizedQuery) {
                 books.filter { book ->
                     val matchesCat = tab.category == null || book.category == tab.category
@@ -231,7 +264,7 @@ fun BooksScreen(
                                     if (book.chapterCount == 1) {
                                         onSelectBookChapter(book.id, 1)
                                     } else {
-                                        activePickerBook = book
+                                        activePickerBookId = book.id
                                     }
                                 }
                                 .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
@@ -287,7 +320,7 @@ fun BooksScreen(
 
                             if (book.introText.isNotBlank()) {
                                 IconButton(
-                                    onClick = { introBook = book },
+                                    onClick = { introBookId = book.id },
                                     modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(
@@ -321,14 +354,14 @@ fun BooksScreen(
         ChapterPickerSheet(
             book = book,
             currentChapter = if (currentBook?.id == book.id) currentChapter else null,
-            onDismiss = { activePickerBook = null },
+            onDismiss = { activePickerBookId = null },
             onSelectChapter = { ch ->
-                activePickerBook = null
+                activePickerBookId = null
                 onSelectBookChapter(book.id, ch)
             },
             onOpenIntro = {
-                activePickerBook = null
-                introBook = book
+                activePickerBookId = null
+                introBookId = book.id
             }
         )
     }
@@ -336,7 +369,7 @@ fun BooksScreen(
     introBook?.let { book ->
         BookIntroDialog(
             book = book,
-            onDismiss = { introBook = null }
+            onDismiss = { introBookId = null }
         )
     }
 }
@@ -352,91 +385,173 @@ fun ChapterPickerSheet(
 ) {
     val palette = LocalReadingPalette.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val chapters = remember(book.id, book.chapterCount) { (1..book.chapterCount).toList() }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = palette.surfaceElevated,
-        contentColor = palette.ink
+        contentColor = palette.ink,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp, bottom = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(palette.divider)
+                )
+            }
+        }
     ) {
-        Column(
+        ChapterPickerContent(
+            book = book,
+            currentChapter = currentChapter,
+            onSelectChapter = onSelectChapter,
+            onOpenIntro = onOpenIntro,
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 20.dp)
+        )
+    }
+}
+
+@Composable
+fun ChapterPickerContent(
+    book: Book,
+    currentChapter: Int?,
+    onSelectChapter: (Int) -> Unit,
+    onOpenIntro: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalReadingPalette.current
+    val haptics = rememberHaptics()
+    val config = LocalConfiguration.current
+    val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val chapters = remember(book.id, book.chapterCount) { (1..book.chapterCount).toList() }
+
+    val (columns, tileHeight, tileSpacing, tileFontSize) = remember(
+        book.chapterCount,
+        isLandscape,
+        config.screenWidthDp
+    ) {
+        when {
+            isLandscape && book.chapterCount > 70 -> GridSpec(12, 34.dp, 4.dp, 13f)
+            isLandscape && book.chapterCount > 36 -> GridSpec(10, 36.dp, 5.dp, 13.5f)
+            isLandscape -> GridSpec(8, 40.dp, 6.dp, 14f)
+            book.chapterCount > 70 -> GridSpec(if (config.screenWidthDp >= 390) 9 else 8, 34.dp, 4.dp, 13f)
+            book.chapterCount > 36 -> GridSpec(7, 38.dp, 5.dp, 14f)
+            else -> GridSpec(6, 42.dp, 6.dp, 14.5f)
+        }
+    }
+
+    val maxGridHeight = (config.screenHeightDp * 0.74f).coerceAtLeast(220f).dp
+
+    Column(
+        modifier = modifier
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = book.title,
+                    fontFamily = LiterataFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 18.sp,
+                    color = palette.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Text(
+                    text = "${book.chapterCount} κεφ.",
+                    fontFamily = InterFontFamily,
+                    fontSize = 12.sp,
+                    color = palette.secondaryInk,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+            if (book.introText.isNotBlank() && onOpenIntro != null) {
+                TextButton(
+                    onClick = onOpenIntro,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                ) {
                     Text(
-                        text = book.title,
-                        fontFamily = LiterataFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 20.sp,
-                        color = palette.ink
-                    )
-                    Text(
-                        text = "Επιλέξτε κεφάλαιο (${book.chapterCount})",
+                        text = "Εισαγωγή",
                         fontFamily = InterFontFamily,
-                        fontSize = 12.5.sp,
-                        color = palette.secondaryInk
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.accent
                     )
-                }
-                if (book.introText.isNotBlank() && onOpenIntro != null) {
-                    TextButton(onClick = onOpenIntro) {
-                        Text(
-                            text = "Εισαγωγή",
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.accent
-                        )
-                    }
                 }
             }
+        }
 
-            Spacer(Modifier.height(14.dp))
-            HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
-            Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(8.dp))
+        HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+        Spacer(Modifier.height(10.dp))
 
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 56.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 380.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(chapters) { ch ->
-                    val isCurrent = currentChapter == ch
-                    Surface(
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onSelectChapter(ch) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isCurrent) palette.accent else palette.surface,
-                        border = BorderStroke(0.5.dp, if (isCurrent) palette.accent else palette.divider)
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 12.dp)) {
-                            Text(
-                                text = ch.toString(),
-                                fontFamily = InterFontFamily,
-                                fontSize = 15.sp,
-                                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isCurrent) palette.onAccent else palette.ink
-                            )
-                        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = maxGridHeight),
+            horizontalArrangement = Arrangement.spacedBy(tileSpacing),
+            verticalArrangement = Arrangement.spacedBy(tileSpacing)
+        ) {
+            items(chapters) { ch ->
+                val isCurrent = currentChapter == ch
+                Surface(
+                    modifier = Modifier
+                        .height(tileHeight)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            haptics.tick()
+                            onSelectChapter(ch)
+                        },
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (isCurrent) palette.accent else palette.surface,
+                    border = BorderStroke(
+                        width = 0.5.dp,
+                        color = if (isCurrent) palette.accent else palette.divider.copy(alpha = 0.55f)
+                    )
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = ch.toString(),
+                            fontFamily = InterFontFamily,
+                            fontSize = tileFontSize.sp,
+                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isCurrent) palette.onAccent else palette.ink,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }
         }
     }
 }
+
+private data class GridSpec(
+    val columns: Int,
+    val tileHeight: androidx.compose.ui.unit.Dp,
+    val spacing: androidx.compose.ui.unit.Dp,
+    val fontSizeSp: Float
+)
 
 @Composable
 fun BookIntroDialog(

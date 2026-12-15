@@ -5,18 +5,14 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.view.WindowManager
 import android.widget.Toast
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,6 +25,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -36,15 +33,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -74,6 +76,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -85,6 +88,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
@@ -144,19 +148,31 @@ fun ReaderScreen(
     val context = LocalContext.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    var showChapterPicker by remember { mutableStateOf(false) }
-    var showBookSelector by remember { mutableStateOf(false) }
-    var showBookIntro by remember { mutableStateOf(false) }
-    var selectedVerse by remember { mutableStateOf<Verse?>(null) }
+    val modes = ReadingMode.entries
+    val pagerState = rememberPagerState(
+        initialPage = settings.readingMode.ordinal,
+        pageCount = { modes.size }
+    )
+    val listStates = List(modes.size) { rememberLazyListState() }
+    var lastProgrammaticPage by remember { mutableIntStateOf(-1) }
+    val activeMode = modes[pagerState.currentPage]
+
+    var showChapterPicker by rememberSaveable { mutableStateOf(false) }
+    var showBookSelector by rememberSaveable { mutableStateOf(false) }
+    var showBookIntro by rememberSaveable { mutableStateOf(false) }
+    var selectedVerseNumber by rememberSaveable { mutableStateOf<Int?>(null) }
+    val selectedVerse = remember(uiState.verses, selectedVerseNumber) {
+        selectedVerseNumber?.let { num -> uiState.verses.firstOrNull { it.verseNumber == num } }
+    }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     var topChromeHeightPx by remember { mutableIntStateOf(0) }
     val topChromeHeightDp = if (topChromeHeightPx > 0) {
         with(density) { topChromeHeightPx.toDp() }
     } else {
-        statusBarTop + 96.dp
+        statusBarTop + if (isLandscape) 56.dp else 96.dp
     }
 
     // Keep screen on when toggled
@@ -172,27 +188,72 @@ fun ReaderScreen(
         }
     }
 
-    // Scroll to target verse after loading a chapter (preserving chapter header on verse 1)
+    // Sync pager when readingMode changes externally (e.g. search hit or DataStore load)
+    LaunchedEffect(settings.readingMode) {
+        val target = settings.readingMode.ordinal
+        if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
+            pagerState.scrollToPage(target)
+        }
+    }
+
+    // Update readingMode when user swipes or taps a commentary tab
+    LaunchedEffect(pagerState) {
+        var previousPage = pagerState.settledPage
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { page ->
+                if (page != previousPage) {
+                    previousPage = page
+                    val wasProgrammatic = (page == lastProgrammaticPage)
+                    if (wasProgrammatic) lastProgrammaticPage = -1
+                    val mode = modes[page]
+                    if (!wasProgrammatic && mode != settings.readingMode) {
+                        haptics.tick()
+                    }
+                    if (mode != settings.readingMode) {
+                        onReadingModeChange(mode)
+                    }
+                }
+            }
+    }
+
+    // Scroll all commentary pages to target verse after loading a chapter
     LaunchedEffect(uiState.verses, uiState.targetScrollVerse) {
         val target = uiState.targetScrollVerse
         if (target != null && uiState.verses.isNotEmpty()) {
-            if (target <= 1) {
-                listState.scrollToItem(0)
+            val scrollIdx = if (target <= 1) {
+                0
             } else {
                 val idx = uiState.verses.indexOfFirst { it.verseNumber >= target }
-                if (idx >= 0) {
-                    listState.scrollToItem(idx + 1)
-                } else {
-                    listState.scrollToItem(0)
-                }
+                if (idx >= 0) idx + 1 else 0
             }
+            listStates.forEach { it.scrollToItem(scrollIdx) }
             onClearTargetScroll()
         }
     }
 
+    // Keep inactive commentary pages aligned to active verse scroll index
+    LaunchedEffect(pagerState, uiState.verses) {
+        snapshotFlow {
+            val page = pagerState.settledPage
+            page to listStates[page].firstVisibleItemIndex
+        }
+            .distinctUntilChanged()
+            .collect { (page, itemIdx) ->
+                listStates.forEachIndexed { idx, state ->
+                    if (idx != page && state.firstVisibleItemIndex != itemIdx) {
+                        state.scrollToItem(itemIdx)
+                    }
+                }
+            }
+    }
+
     // Persist visible verse periodically while reading
-    LaunchedEffect(listState, uiState.verses) {
-        snapshotFlow { listState.firstVisibleItemIndex }
+    LaunchedEffect(pagerState, uiState.verses) {
+        snapshotFlow {
+            val page = pagerState.settledPage
+            listStates[page].firstVisibleItemIndex
+        }
             .debounce(600)
             .distinctUntilChanged()
             .collect { itemIdx ->
@@ -225,89 +286,144 @@ fun ReaderScreen(
                 CircularProgressIndicator(color = palette.accent, strokeWidth = 2.5.dp)
             }
         } else {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .widthIn(max = 680.dp)
-                        .fillMaxSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { onChromeVisibilityChange(!chromeVisible) }
-                        ),
-                    contentPadding = PaddingValues(
-                        top = topChromeHeightDp + 18.dp,
-                        bottom = 116.dp,
-                        start = 22.dp,
-                        end = 22.dp
+            val horizontalSafeInsets = WindowInsets.safeDrawing
+                .only(WindowInsetsSides.Horizontal)
+                .asPaddingValues()
+
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                val pageMode = modes[page]
+                val pageListState = listStates[page]
+                val showLandscapeSplit = isLandscape && (
+                    pageMode == ReadingMode.KOLITSARAS ||
+                        pageMode == ReadingMode.TREMPELAS ||
+                        (pageMode == ReadingMode.PARALLEL &&
+                            settings.parallelShowOriginal &&
+                            (settings.parallelShowKolitsaras || settings.parallelShowTrempelas))
                     )
+
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter
                 ) {
-                    item(key = "chapter_header") {
-                        val book = uiState.currentBook
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text(
-                                text = book?.category?.label?.uppercase() ?: "",
-                                fontFamily = InterFontFamily,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 1.2.sp,
-                                color = palette.accent
+                    LazyColumn(
+                        state = pageListState,
+                        modifier = Modifier
+                            .padding(horizontalSafeInsets)
+                            .widthIn(
+                                max = when {
+                                    showLandscapeSplit -> 1040.dp
+                                    isLandscape -> 760.dp
+                                    else -> 680.dp
+                                }
                             )
-                            Text(
-                                text = if (book != null) {
-                                    if (book.chapterCount == 1) book.title else "${book.title} · Κεφάλαιο ${uiState.currentChapter}"
-                                } else "",
-                                fontFamily = LiterataFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 26.sp,
-                                lineHeight = 32.sp,
-                                color = palette.ink
-                            )
-                            Text(
-                                text = settings.readingMode.label,
-                                fontFamily = InterFontFamily,
-                                fontSize = 13.sp,
-                                color = palette.secondaryInk
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
-                        }
-                    }
-
-                    items(uiState.verses, key = { it.id }) { verse ->
-                        val isBookmarked = bookmarkedVerses.contains(verse.verseNumber)
-                        val isSelected = selectedVerse?.id == verse.id
-                        VerseRow(
-                            verse = verse,
-                            settings = settings,
-                            isBookmarked = isBookmarked,
-                            isHighlighted = isSelected,
-                            onClick = { selectedVerse = verse }
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { onChromeVisibilityChange(!chromeVisible) }
+                            ),
+                        contentPadding = PaddingValues(
+                            top = topChromeHeightDp + (if (isLandscape) 10.dp else 18.dp),
+                            bottom = if (isLandscape) 88.dp else 116.dp,
+                            start = 22.dp,
+                            end = 22.dp
                         )
-                    }
-
-                    item(key = "chapter_footer") {
-                        ChapterFooterNav(
-                            hasPrevious = hasPreviousChapter,
-                            hasNext = hasNextChapter,
-                            onPrevious = {
-                                haptics.tick()
-                                onPreviousChapter()
-                            },
-                            onNext = {
-                                haptics.tick()
-                                onNextChapter()
+                    ) {
+                        item(key = "chapter_header") {
+                            val book = uiState.currentBook
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = if (isLandscape) 14.dp else 20.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(
+                                    text = book?.category?.label?.uppercase() ?: "",
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 1.2.sp,
+                                    color = palette.accent
+                                )
+                                Text(
+                                    text = if (book != null) {
+                                        if (book.chapterCount == 1) book.title else "${book.title} · Κεφάλαιο ${uiState.currentChapter}"
+                                    } else "",
+                                    fontFamily = LiterataFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = if (isLandscape) 23.sp else 26.sp,
+                                    lineHeight = if (isLandscape) 29.sp else 32.sp,
+                                    color = palette.ink
+                                )
+                                if (showLandscapeSplit) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(24.dp)
+                                    ) {
+                                        Text(
+                                            text = if (pageMode == ReadingMode.PARALLEL) "ΕΡΜΗΝΕΙΕΣ" else pageMode.label.uppercase(),
+                                            fontFamily = InterFontFamily,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = 1.sp,
+                                            color = palette.accent,
+                                            modifier = Modifier.weight(1.2f)
+                                        )
+                                        Text(
+                                            text = "ΚΕΙΜΕΝΟ Ο΄ (ΕΒΔΟΜΗΚΟΝΤΑ)",
+                                            fontFamily = InterFontFamily,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = 1.sp,
+                                            color = palette.secondaryInk,
+                                            modifier = Modifier.weight(0.85f)
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        text = pageMode.label,
+                                        fontFamily = InterFontFamily,
+                                        fontSize = 13.sp,
+                                        color = palette.secondaryInk
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
                             }
-                        )
+                        }
+
+                        items(uiState.verses, key = { it.id }) { verse ->
+                            val isBookmarked = bookmarkedVerses.contains(verse.verseNumber)
+                            val isSelected = selectedVerse?.id == verse.id
+                            VerseRow(
+                                verse = verse,
+                                mode = pageMode,
+                                settings = settings,
+                                isLandscape = isLandscape,
+                                isBookmarked = isBookmarked,
+                                isHighlighted = isSelected,
+                                onClick = { selectedVerseNumber = verse.verseNumber }
+                            )
+                        }
+
+                        item(key = "chapter_footer") {
+                            ChapterFooterNav(
+                                hasPrevious = hasPreviousChapter,
+                                hasNext = hasNextChapter,
+                                onPrevious = {
+                                    haptics.tick()
+                                    onPreviousChapter()
+                                },
+                                onNext = {
+                                    haptics.tick()
+                                    onNextChapter()
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -328,7 +444,8 @@ fun ReaderScreen(
             ReaderTopChrome(
                 book = uiState.currentBook,
                 chapter = uiState.currentChapter,
-                readingMode = settings.readingMode,
+                readingMode = activeMode,
+                isLandscape = isLandscape,
                 onBookChapterClick = {
                     haptics.tick()
                     val book = uiState.currentBook
@@ -347,11 +464,9 @@ fun ReaderScreen(
                     onOpenTextOptions()
                 },
                 onSelectMode = { mode ->
-                    val firstIdx = listState.firstVisibleItemIndex
-                    val firstOffset = listState.firstVisibleItemScrollOffset
-                    onReadingModeChange(mode)
+                    lastProgrammaticPage = mode.ordinal
                     scope.launch {
-                        listState.scrollToItem(firstIdx, firstOffset)
+                        pagerState.animateScrollToPage(mode.ordinal)
                     }
                 }
             )
@@ -401,25 +516,25 @@ fun ReaderScreen(
         VerseActionSheet(
             bookTitle = bookTitle,
             verse = verse,
-            activeMode = settings.readingMode,
+            activeMode = activeMode,
             isBookmarked = isBookmarked,
-            onDismiss = { selectedVerse = null },
+            onDismiss = { selectedVerseNumber = null },
             onToggleBookmark = {
                 haptics.confirm()
                 onToggleBookmark(verse)
             },
             onCopy = {
                 val citation = "$bookTitle ${verse.chapter}:${verse.verseNumber}"
-                val content = verse.textFor(settings.readingMode).ifBlank { verse.lxxText }
+                val content = verse.textFor(activeMode).ifBlank { verse.lxxText }
                 copyToClipboard(context, "$citation\n$content")
                 Toast.makeText(context, "Αντιγράφηκε: $citation", Toast.LENGTH_SHORT).show()
-                selectedVerse = null
+                selectedVerseNumber = null
             },
             onShare = {
                 val citation = "$bookTitle ${verse.chapter}:${verse.verseNumber}"
-                val content = verse.textFor(settings.readingMode).ifBlank { verse.lxxText }
+                val content = verse.textFor(activeMode).ifBlank { verse.lxxText }
                 shareText(context, "$citation\n\n$content")
-                selectedVerse = null
+                selectedVerseNumber = null
             }
         )
     }
@@ -430,6 +545,7 @@ private fun ReaderTopChrome(
     book: Book?,
     chapter: Int,
     readingMode: ReadingMode,
+    isLandscape: Boolean,
     onBookChapterClick: () -> Unit,
     onOpenIntro: () -> Unit,
     onOpenTextOptions: () -> Unit,
@@ -442,86 +558,169 @@ private fun ReaderTopChrome(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.statusBarsPadding()
+            modifier = Modifier
+                .statusBarsPadding()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .padding(start = 14.dp, end = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Borderless editorial chapter trigger
+            if (isLandscape) {
                 Row(
                     modifier = Modifier
-                        .weight(1f, fill = false)
-                        .defaultMinSize(minHeight = 44.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(onClick = onBookChapterClick)
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .padding(start = 14.dp, end = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = if (book != null) {
-                            if (book.chapterCount == 1) book.shortTitle else "${book.shortTitle} $chapter"
-                        } else "Παλαιά Διαθήκη",
-                        fontFamily = LiterataFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 18.sp,
-                        color = palette.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = "Αλλαγή κεφαλαίου",
-                        tint = palette.secondaryInk,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
+                    Row(
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onBookChapterClick)
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            text = if (book != null) {
+                                if (book.chapterCount == 1) book.shortTitle else "${book.shortTitle} $chapter"
+                            } else "Παλαιά Διαθήκη",
+                            fontFamily = LiterataFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 17.sp,
+                            color = palette.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = "Αλλαγή κεφαλαίου",
+                            tint = palette.secondaryInk,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    if (book != null && book.introText.isNotBlank()) {
-                        IconButton(onClick = onOpenIntro) {
-                            Icon(
-                                imageVector = Icons.Outlined.Info,
-                                contentDescription = "Εισαγωγή βιβλίου",
-                                tint = palette.secondaryInk,
-                                modifier = Modifier.size(20.dp)
+                    EditorialUnderlineTabs(
+                        items = ReadingMode.entries,
+                        selected = readingMode,
+                        labelOf = { it.shortLabel },
+                        onSelect = onSelectMode,
+                        showBottomDivider = false,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        if (book != null && book.introText.isNotBlank()) {
+                            IconButton(onClick = onOpenIntro) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = "Εισαγωγή βιβλίου",
+                                    tint = palette.secondaryInk,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(onClick = onOpenTextOptions),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Αα",
+                                fontFamily = LiterataFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 16.5.sp,
+                                color = palette.ink
                             )
                         }
                     }
-
-                    Box(
+                }
+                HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .padding(start = 14.dp, end = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    // Borderless editorial chapter trigger
+                    Row(
                         modifier = Modifier
-                            .size(44.dp)
+                            .weight(1f, fill = false)
+                            .defaultMinSize(minHeight = 44.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .clickable(onClick = onOpenTextOptions),
-                        contentAlignment = Alignment.Center
+                            .clickable(onClick = onBookChapterClick)
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
-                            text = "Αα",
+                            text = if (book != null) {
+                                if (book.chapterCount == 1) book.shortTitle else "${book.shortTitle} $chapter"
+                            } else "Παλαιά Διαθήκη",
                             fontFamily = LiterataFontFamily,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 16.5.sp,
-                            color = palette.ink
+                            fontSize = 18.sp,
+                            color = palette.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = "Αλλαγή κεφαλαίου",
+                            tint = palette.secondaryInk,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
-                }
-            }
 
-            EditorialUnderlineTabs(
-                items = ReadingMode.entries,
-                selected = readingMode,
-                labelOf = { it.shortLabel },
-                onSelect = onSelectMode,
-                modifier = Modifier.padding(horizontal = 8.dp)
-            )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        if (book != null && book.introText.isNotBlank()) {
+                            IconButton(onClick = onOpenIntro) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = "Εισαγωγή βιβλίου",
+                                    tint = palette.secondaryInk,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(onClick = onOpenTextOptions),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Αα",
+                                fontFamily = LiterataFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 16.5.sp,
+                                color = palette.ink
+                            )
+                        }
+                    }
+                }
+
+                EditorialUnderlineTabs(
+                    items = ReadingMode.entries,
+                    selected = readingMode,
+                    labelOf = { it.shortLabel },
+                    onSelect = onSelectMode,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+            }
         }
     }
 }
@@ -529,7 +728,9 @@ private fun ReaderTopChrome(
 @Composable
 private fun VerseRow(
     verse: Verse,
+    mode: ReadingMode,
     settings: ReaderSettings,
+    isLandscape: Boolean,
     isBookmarked: Boolean,
     isHighlighted: Boolean,
     onClick: () -> Unit
@@ -550,16 +751,153 @@ private fun VerseRow(
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 7.dp)
     ) {
-        AnimatedContent(
-            targetState = settings.readingMode,
-            transitionSpec = {
-                val forward = targetState.ordinal > initialState.ordinal
-                (slideInHorizontally(tween(180)) { if (forward) it / 8 else -it / 8 } + fadeIn(tween(160)))
-                    .togetherWith(slideOutHorizontally(tween(140)) { if (forward) -it / 8 else it / 8 } + fadeOut(tween(120)))
-            },
-            label = "verseModeSlide"
-        ) { mode ->
-            if (mode == ReadingMode.PARALLEL) {
+        when {
+            isLandscape && (mode == ReadingMode.KOLITSARAS || mode == ReadingMode.TREMPELAS) -> {
+                val commentaryText = verse.textFor(mode).ifBlank { verse.lxxText }
+                val commentaryAnnotated = buildVerseAnnotatedText(
+                    verseNumber = verse.verseNumber,
+                    text = commentaryText,
+                    showVerseNumber = settings.showVerseNumbers,
+                    fontSizeSp = settings.fontSizeSp,
+                    accentColor = palette.accent
+                )
+                val lxxAnnotated = buildVerseAnnotatedText(
+                    verseNumber = verse.verseNumber,
+                    text = verse.lxxText,
+                    showVerseNumber = settings.showVerseNumbers,
+                    fontSizeSp = settings.fontSizeSp * 0.94f,
+                    accentColor = palette.secondaryInk
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1.2f),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Text(
+                            text = commentaryAnnotated,
+                            fontFamily = bodyFont,
+                            fontSize = fontSize,
+                            lineHeight = lineHeight,
+                            textAlign = align,
+                            color = palette.ink,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (isBookmarked) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bookmark,
+                                contentDescription = "Σελιδοδείκτης",
+                                tint = palette.accent,
+                                modifier = Modifier
+                                    .padding(start = 6.dp, top = 5.dp)
+                                    .size(14.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = lxxAnnotated,
+                        fontFamily = bodyFont,
+                        fontSize = (settings.fontSizeSp * 0.94f).sp,
+                        lineHeight = (settings.fontSizeSp * 0.94f * settings.lineHeightMultiplier).sp,
+                        textAlign = align,
+                        color = palette.secondaryInk,
+                        modifier = Modifier.weight(0.85f)
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                HorizontalDivider(thickness = 0.5.dp, color = palette.divider.copy(alpha = 0.35f))
+            }
+
+            isLandscape && mode == ReadingMode.PARALLEL && settings.parallelShowOriginal &&
+                (settings.parallelShowKolitsaras || settings.parallelShowTrempelas) -> {
+                Column {
+                    if (verse.verseNumber > 0 && settings.showVerseNumbers) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(bottom = 5.dp)
+                        ) {
+                            Text(
+                                text = "Στίχος ${verse.verseNumber}",
+                                fontFamily = InterFontFamily,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.accent
+                            )
+                            if (isBookmarked) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bookmark,
+                                    contentDescription = "Αποθηκευμένος στίχος",
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1.2f),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            if (settings.parallelShowKolitsaras && verse.kolitsarasText.isNotBlank()) {
+                                ParallelCommentaryBlock(
+                                    label = "ΚΟΛΙΤΣΑΡΑΣ",
+                                    text = verse.kolitsarasText,
+                                    settings = settings,
+                                    accentLabel = true
+                                )
+                            }
+                            if (settings.parallelShowTrempelas && verse.trempelasText.isNotBlank()) {
+                                ParallelCommentaryBlock(
+                                    label = "ΤΡΕΜΠΕΛΑΣ",
+                                    text = verse.trempelasText,
+                                    settings = settings,
+                                    accentLabel = false
+                                )
+                            }
+                        }
+
+                        if (verse.lxxText.isNotBlank()) {
+                            Column(
+                                modifier = Modifier.weight(0.85f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = "Ο΄",
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 10.5.sp,
+                                    letterSpacing = 1.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.secondaryInk
+                                )
+                                Text(
+                                    text = verse.lxxText,
+                                    fontFamily = bodyFont,
+                                    fontStyle = FontStyle.Italic,
+                                    fontSize = (settings.fontSizeSp * 0.94f).sp,
+                                    lineHeight = (settings.fontSizeSp * 0.94f * settings.lineHeightMultiplier).sp,
+                                    textAlign = align,
+                                    color = palette.secondaryInk
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(thickness = 0.5.dp, color = palette.divider.copy(alpha = 0.6f))
+                }
+            }
+
+            mode == ReadingMode.PARALLEL -> {
                 Column {
                     if (verse.verseNumber > 0 && settings.showVerseNumbers) {
                         Row(
@@ -617,26 +955,17 @@ private fun VerseRow(
                     Spacer(Modifier.height(12.dp))
                     HorizontalDivider(thickness = 0.5.dp, color = palette.divider.copy(alpha = 0.6f))
                 }
-            } else {
-                val content = verse.textFor(mode)
-                    .ifBlank { verse.lxxText }
-                val annotated = buildAnnotatedString {
-                    if (verse.verseNumber > 0 && settings.showVerseNumbers) {
-                        withStyle(
-                            SpanStyle(
-                                fontFamily = InterFontFamily,
-                                fontSize = (settings.fontSizeSp * 0.68f).sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = palette.accent,
-                                baselineShift = BaselineShift.Superscript
-                            )
-                        ) {
-                            append("${verse.verseNumber}\u2009 ")
-                        }
-                    }
-                    append(content)
-                }
+            }
 
+            else -> {
+                val content = verse.textFor(mode).ifBlank { verse.lxxText }
+                val annotated = buildVerseAnnotatedText(
+                    verseNumber = verse.verseNumber,
+                    text = content,
+                    showVerseNumber = settings.showVerseNumbers,
+                    fontSizeSp = settings.fontSizeSp,
+                    accentColor = palette.accent
+                )
                 Row(verticalAlignment = Alignment.Top) {
                     Text(
                         text = annotated,
@@ -661,6 +990,29 @@ private fun VerseRow(
             }
         }
     }
+}
+
+private fun buildVerseAnnotatedText(
+    verseNumber: Int,
+    text: String,
+    showVerseNumber: Boolean,
+    fontSizeSp: Float,
+    accentColor: Color
+) = buildAnnotatedString {
+    if (verseNumber > 0 && showVerseNumber) {
+        withStyle(
+            SpanStyle(
+                fontFamily = InterFontFamily,
+                fontSize = (fontSizeSp * 0.68f).sp,
+                fontWeight = FontWeight.SemiBold,
+                color = accentColor,
+                baselineShift = BaselineShift.Superscript
+            )
+        ) {
+            append("$verseNumber\u2009 ")
+        }
+    }
+    append(text)
 }
 
 @Composable

@@ -166,7 +166,8 @@ fun <T> EditorialUnderlineTabs(
     selected: T,
     labelOf: (T) -> String,
     onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showBottomDivider: Boolean = true
 ) {
     val palette = LocalReadingPalette.current
     val haptics = rememberHaptics()
@@ -221,6 +222,8 @@ fun <T> EditorialUnderlineTabs(
                 }
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+        if (showBottomDivider) {
+            HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+        }
     }
 }

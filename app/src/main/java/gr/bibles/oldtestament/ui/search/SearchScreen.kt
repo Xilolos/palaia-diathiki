@@ -8,16 +8,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -28,10 +35,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,9 +62,12 @@ import gr.bibles.oldtestament.data.SearchScope
 import gr.bibles.oldtestament.ui.SearchUiState
 import gr.bibles.oldtestament.ui.components.EditorialSearchField
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
+import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,9 +80,44 @@ fun SearchScreen(
     onResultClick: (SearchResult) -> Unit
 ) {
     val palette = LocalReadingPalette.current
-    var showBookFilterSheet by remember { mutableStateOf(false) }
+    val haptics = rememberHaptics()
+    val scope = rememberCoroutineScope()
+    val scopes = SearchScope.entries
+    val pagerState = rememberPagerState(
+        initialPage = uiState.scope.ordinal,
+        pageCount = { scopes.size }
+    )
+    var lastProgrammaticPage by remember { mutableIntStateOf(-1) }
+    var showBookFilterSheet by rememberSaveable { mutableStateOf(false) }
     val selectedBook = remember(books, uiState.filterBookId) {
         books.firstOrNull { it.id == uiState.filterBookId }
+    }
+
+    LaunchedEffect(uiState.scope) {
+        val target = uiState.scope.ordinal
+        if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
+            pagerState.scrollToPage(target)
+        }
+    }
+
+    LaunchedEffect(pagerState) {
+        var previousPage = pagerState.settledPage
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { page ->
+                if (page != previousPage) {
+                    previousPage = page
+                    val wasProgrammatic = (page == lastProgrammaticPage)
+                    if (wasProgrammatic) lastProgrammaticPage = -1
+                    val newScope = scopes[page]
+                    if (!wasProgrammatic && newScope != uiState.scope) {
+                        haptics.tick()
+                    }
+                    if (newScope != uiState.scope) {
+                        onScopeChange(newScope)
+                    }
+                }
+            }
     }
 
     Column(
@@ -75,6 +125,7 @@ fun SearchScreen(
             .fillMaxSize()
             .background(palette.background)
             .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     ) {
         Column(
             modifier = Modifier
@@ -98,17 +149,20 @@ fun SearchScreen(
         }
 
         EditorialUnderlineTabs(
-            items = SearchScope.entries,
-            selected = uiState.scope,
-            labelOf = { scope ->
-                when (scope) {
+            items = scopes,
+            selected = scopes[pagerState.currentPage],
+            labelOf = { scopeItem ->
+                when (scopeItem) {
                     SearchScope.ALL -> "Όλα"
                     SearchScope.KOLITSARAS -> "Κολιτσάρας"
                     SearchScope.TREMPELAS -> "Τρεμπέλας"
                     SearchScope.ORIGINAL -> "Ο΄"
                 }
             },
-            onSelect = onScopeChange,
+            onSelect = { scopeItem ->
+                lastProgrammaticPage = scopeItem.ordinal
+                scope.launch { pagerState.animateScrollToPage(scopeItem.ordinal) }
+            },
             modifier = Modifier.padding(horizontal = 8.dp)
         )
 
@@ -154,65 +208,72 @@ fun SearchScreen(
             }
         }
 
-        when {
-            uiState.query.trim().length < 2 -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 28.dp, vertical = 40.dp),
-                    contentAlignment = Alignment.TopCenter
-                ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) { page ->
+            when {
+                uiState.query.trim().length < 2 -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 28.dp, vertical = 40.dp),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Offline αναζήτηση σε όλη την Παλαιά Διαθήκη",
+                                fontFamily = LiterataFontFamily,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.ink
+                            )
+                            Text(
+                                text = "Πληκτρολογήστε τουλάχιστον 2 χαρακτήρες (π.χ. «εν αρχη», «ποιμαινει με», «σοφια»). Λειτουργεί χωρίς τόνους σε Ο΄, Κολιτσάρα και Τρεμπέλα.",
+                                fontFamily = InterFontFamily,
+                                fontSize = 14.sp,
+                                lineHeight = 21.sp,
+                                color = palette.secondaryInk
+                            )
+                        }
+                    }
+                }
+                uiState.isSearching || page != uiState.scope.ordinal -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = palette.accent, strokeWidth = 2.5.dp)
+                    }
+                }
+                uiState.results.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(32.dp),
+                        contentAlignment = Alignment.TopCenter
                     ) {
                         Text(
-                            text = "Offline αναζήτηση σε όλη την Παλαιά Διαθήκη",
-                            fontFamily = LiterataFontFamily,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = palette.ink
-                        )
-                        Text(
-                            text = "Πληκτρολογήστε τουλάχιστον 2 χαρακτήρες (π.χ. «εν αρχη», «ποιμαινει με», «σοφια»). Λειτουργεί χωρίς τόνους σε Ο΄, Κολιτσάρα και Τρεμπέλα.",
+                            text = "Δεν βρέθηκαν στίχοι για «${uiState.query.trim()}».",
                             fontFamily = InterFontFamily,
-                            fontSize = 14.sp,
-                            lineHeight = 21.sp,
+                            fontSize = 14.5.sp,
                             color = palette.secondaryInk
                         )
                     }
                 }
-            }
-            uiState.isSearching -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = palette.accent, strokeWidth = 2.5.dp)
-                }
-            }
-            uiState.results.isEmpty() -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.TopCenter
-                ) {
-                    Text(
-                        text = "Δεν βρέθηκαν στίχοι για «${uiState.query.trim()}».",
-                        fontFamily = InterFontFamily,
-                        fontSize = 14.5.sp,
-                        color = palette.secondaryInk
-                    )
-                }
-            }
-            else -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 2.dp, bottom = 116.dp)
-                ) {
-                    items(uiState.results, key = { "${it.verseId}_${it.matchedMode.name}" }) { item ->
-                        SearchResultRow(
-                            result = item,
-                            query = uiState.query,
-                            onClick = { onResultClick(item) }
-                        )
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 2.dp, bottom = 116.dp)
+                    ) {
+                        items(uiState.results, key = { "${it.verseId}_${it.matchedMode.name}" }) { item ->
+                            SearchResultRow(
+                                result = item,
+                                query = uiState.query,
+                                onClick = { onResultClick(item) }
+                            )
+                        }
                     }
                 }
             }

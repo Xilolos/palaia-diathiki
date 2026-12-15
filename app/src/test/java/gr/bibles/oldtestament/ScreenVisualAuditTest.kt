@@ -26,6 +26,7 @@ import gr.bibles.oldtestament.data.Verse
 import gr.bibles.oldtestament.ui.ReaderUiState
 import gr.bibles.oldtestament.ui.SearchUiState
 import gr.bibles.oldtestament.ui.books.BooksScreen
+import gr.bibles.oldtestament.ui.books.ChapterPickerContent
 import gr.bibles.oldtestament.ui.components.FloatingNavBar
 import gr.bibles.oldtestament.ui.components.NavDestination
 import gr.bibles.oldtestament.ui.library.LibraryScreen
@@ -392,5 +393,66 @@ class ScreenVisualAuditTest {
             }
         }
         composeRule.onRoot().captureRoboImage("src/test/screenshots/library_settings.png")
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w915dp-h412dp-land-xxhdpi")
+    fun captureReaderLandscapeKolitsarasWithLxx() {
+        composeRule.setContent {
+            PhoneShell(theme = ReadingTheme.PAPER, navDest = NavDestination.READER) {
+                ReaderScreen(
+                    uiState = ReaderUiState(
+                        isLoading = false,
+                        currentBook = sampleBooks.first(),
+                        currentChapter = 1,
+                        verses = sampleVerses
+                    ),
+                    books = sampleBooks,
+                    settings = ReaderSettings(readingMode = ReadingMode.KOLITSARAS, theme = ReadingTheme.PAPER),
+                    bookmarkedVerses = setOf(1),
+                    chromeVisible = true,
+                    onChromeVisibilityChange = {},
+                    onReadingModeChange = {},
+                    onOpenBookChapter = { _, _ -> },
+                    onPreviousChapter = {},
+                    onNextChapter = {},
+                    hasPreviousChapter = false,
+                    hasNextChapter = true,
+                    onToggleBookmark = {},
+                    onVisibleVerseChanged = {},
+                    onClearTargetScroll = {},
+                    onOpenTextOptions = {}
+                )
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/reader_landscape_split.png")
+    }
+
+    @Test
+    fun captureChapterPickerGrid() {
+        composeRule.setContent {
+            OldTestamentTheme(readingTheme = ReadingTheme.PAPER) {
+                val palette = LocalReadingPalette.current
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(palette.background),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Surface(
+                        color = palette.surfaceElevated,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        ChapterPickerContent(
+                            book = sampleBooks[3],
+                            currentChapter = 22,
+                            onSelectChapter = {},
+                            onOpenIntro = {}
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/chapter_picker_grid.png")
     }
 }
