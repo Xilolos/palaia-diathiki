@@ -1,0 +1,61 @@
+package gr.bibles.oldtestament
+
+import gr.bibles.oldtestament.data.GreekNormalizer
+import gr.bibles.oldtestament.data.SearchScope
+import gr.bibles.oldtestament.updater.AppUpdater
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GreekNormalizerTest {
+
+    @Test
+    fun normalizeStripsPolytonicDiacriticsAndFoldsFinalSigma() {
+        val polytonic = "Ἐν ἀρχῇ ἐποίησεν ὁ Θεὸς τὸν οὐρανὸν καὶ τὴν γῆν."
+        assertEquals(
+            "εν αρχη εποιησεν ο θεοσ τον ουρανον και την γην",
+            GreekNormalizer.normalize(polytonic)
+        )
+    }
+
+    @Test
+    fun normalizeHandlesMonotonicAndPunctuation() {
+        val monotonic = "Μακάριος ἀνήρ, ὃς οὐκ ἐπορεύθη!"
+        assertEquals(
+            "μακαριοσ ανηρ οσ ουκ επορευθη",
+            GreekNormalizer.normalize(monotonic)
+        )
+    }
+
+    @Test
+    fun buildFtsMatchQueryRespectsScopes() {
+        val all = GreekNormalizer.buildFtsMatchQuery("εν αρχη", SearchScope.ALL)
+        assertEquals("εν αρχη*", all)
+
+        val kol = GreekNormalizer.buildFtsMatchQuery("Κύριος", SearchScope.KOLITSARAS)
+        assertEquals("kolitsaras_norm:(κυριοσ*)", kol)
+
+        val trem = GreekNormalizer.buildFtsMatchQuery("Θεός", SearchScope.TREMPELAS)
+        assertEquals("trempelas_norm:(θεοσ*)", trem)
+    }
+
+    @Test
+    fun findHighlightRangesMatchesPolytonicTextWithoutAccents() {
+        val text = "Ἐν ἀρχῇ ἐποίησεν ὁ Θεὸς τὸν οὐρανὸν"
+        val ranges = GreekNormalizer.findHighlightRanges(text, "αρχη θεος")
+        assertTrue(ranges.size == 2)
+        assertNotNull(ranges.first())
+        assertEquals("ἀρχῇ", text.substring(ranges[0].first, ranges[0].last + 1))
+        assertEquals("Θεὸς", text.substring(ranges[1].first, ranges[1].last + 1))
+    }
+
+    @Test
+    fun semverComparisonWorksProperly() {
+        assertTrue(AppUpdater.isNewerVersion("1.0.1", "1.0.0"))
+        assertTrue(AppUpdater.isNewerVersion("1.2.0", "1.1.9"))
+        assertFalse(AppUpdater.isNewerVersion("1.0.0", "1.0.0"))
+        assertFalse(AppUpdater.isNewerVersion("0.9.9", "1.0.0"))
+    }
+}

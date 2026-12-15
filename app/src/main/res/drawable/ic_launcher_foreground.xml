@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist open book & cross emblem in Byzantine crimson -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8C2D2D"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M54,36 L54,74 M28,34 C36,34 46,35 54,40 C62,35 72,34 80,34 L80,71 C72,71 62,72 54,76 C46,72 36,71 28,71 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8C2D2D"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M54,24 L54,33 M49.5,28.5 L58.5,28.5" />
+</vector>
