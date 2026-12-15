@@ -1,6 +1,7 @@
 package gr.bibles.oldtestament.ui
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import gr.bibles.oldtestament.BuildConfig
@@ -105,6 +106,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var searchJob: Job? = null
     private var updateJob: Job? = null
+    private var backgroundUpdateJob: Job? = null
+    private var lastBackgroundCheckMs: Long = 0L
 
     init {
         viewModelScope.launch {
@@ -117,28 +120,48 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 scrollToVerse = initial.lastVerse,
                 recordHistory = false
             )
-            maybeAutoCheckUpdates(initial)
         }
     }
 
-    private fun maybeAutoCheckUpdates(initial: ReaderSettings) {
-        if (!initial.autoCheckUpdates) return
-        val repo = initial.githubRepoOverride.trim().ifBlank { BuildConfig.GITHUB_REPO }.trim()
-        if (repo.isBlank() || !repo.contains('/')) return
-        val now = System.currentTimeMillis()
-        if (now - initial.lastUpdateCheckMs < AUTO_CHECK_INTERVAL_MS) return
+    fun checkUpdatesInBackground() {
+        if (backgroundUpdateJob?.isActive == true) return
+        if (_autoUpdatePrompt.value != null) return
+        val currentUiUpdateState = _updateState.value
+        if (currentUiUpdateState is UpdateState.Checking ||
+            currentUiUpdateState is UpdateState.Downloading ||
+            currentUiUpdateState is UpdateState.ReadyToInstall
+        ) {
+            return
+        }
 
-        viewModelScope.launch {
+        val nowElapsed = SystemClock.elapsedRealtime()
+        if (lastBackgroundCheckMs > 0L && nowElapsed - lastBackgroundCheckMs < SESSION_CHECK_COOLDOWN_MS) {
+            return
+        }
+        lastBackgroundCheckMs = nowElapsed
+
+        backgroundUpdateJob = viewModelScope.launch {
             runCatching {
+                val current = prefs.settings.first()
+                if (!current.autoCheckUpdates) return@runCatching
+                val repo = current.githubRepoOverride.trim().ifBlank { BuildConfig.GITHUB_REPO }.trim()
+                if (repo.isBlank() || !repo.contains('/')) return@runCatching
+
                 updater.checkForUpdate(repo).collect { state ->
-                    if (state is UpdateState.Available) {
-                        _autoUpdatePrompt.value = state.release
-                        _updateState.value = state
-                    } else if (state is UpdateState.UpToDate) {
-                        prefs.setLastUpdateCheckMs(System.currentTimeMillis())
+                    when (state) {
+                        is UpdateState.Available -> {
+                            _updateState.value = state
+                            prefs.setLastUpdateCheckMs(System.currentTimeMillis())
+                            if (state.release.tagName != current.dismissedUpdateTag) {
+                                _autoUpdatePrompt.value = state.release
+                            }
+                        }
+                        UpdateState.UpToDate -> {
+                            prefs.setLastUpdateCheckMs(System.currentTimeMillis())
+                        }
+                        else -> Unit
                     }
                 }
-                prefs.setLastUpdateCheckMs(System.currentTimeMillis())
             }
         }
     }
@@ -254,7 +277,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAutoCheckUpdates(enabled: Boolean) =
         viewModelScope.launch { prefs.setAutoCheckUpdates(enabled) }
     fun dismissAutoUpdatePrompt() {
+        val tag = _autoUpdatePrompt.value?.tagName
         _autoUpdatePrompt.value = null
+        if (!tag.isNullOrBlank()) {
+            viewModelScope.launch { prefs.setDismissedUpdateTag(tag) }
+        }
     }
 
     fun toggleBookmark(verse: Verse) {
@@ -349,6 +376,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
-        private const val AUTO_CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L
+        private const val SESSION_CHECK_COOLDOWN_MS = 60_000L
     }
 }

@@ -31,7 +31,8 @@ data class ReaderSettings(
     val hasStartedReading: Boolean = false,
     val githubRepoOverride: String = "",
     val autoCheckUpdates: Boolean = true,
-    val lastUpdateCheckMs: Long = 0L
+    val lastUpdateCheckMs: Long = 0L,
+    val dismissedUpdateTag: String = ""
 )
 
 class UserPreferences(private val context: Context) {
@@ -55,6 +56,7 @@ class UserPreferences(private val context: Context) {
         val GITHUB_REPO = stringPreferencesKey("github_repo_override")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
+        val DISMISSED_UPDATE_TAG = stringPreferencesKey("dismissed_update_tag")
     }
 
     val settings: Flow<ReaderSettings> = context.dataStore.data.map { prefs ->
@@ -79,7 +81,8 @@ class UserPreferences(private val context: Context) {
             hasStartedReading = prefs[Keys.HAS_STARTED_READING] ?: false,
             githubRepoOverride = prefs[Keys.GITHUB_REPO] ?: "",
             autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: true,
-            lastUpdateCheckMs = prefs[Keys.LAST_UPDATE_CHECK_MS] ?: 0L
+            lastUpdateCheckMs = prefs[Keys.LAST_UPDATE_CHECK_MS] ?: 0L,
+            dismissedUpdateTag = prefs[Keys.DISMISSED_UPDATE_TAG] ?: ""
         )
     }
 
@@ -117,6 +120,10 @@ class UserPreferences(private val context: Context) {
 
     suspend fun setLastUpdateCheckMs(timestampMs: Long) = update {
         it[Keys.LAST_UPDATE_CHECK_MS] = timestampMs
+    }
+
+    suspend fun setDismissedUpdateTag(tag: String) = update {
+        it[Keys.DISMISSED_UPDATE_TAG] = tag.trim()
     }
 
     private suspend fun update(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
