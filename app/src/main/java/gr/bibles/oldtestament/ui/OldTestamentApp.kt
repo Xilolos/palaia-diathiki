@@ -162,6 +162,7 @@ fun OldTestamentApp(
     val detailBackAnim = remember { Animatable(0f) }
     val detailExitAnim = remember { Animatable(0f) }
     var detailExitFromPredictive by remember { mutableStateOf(false) }
+    var detailEnterFromBack by remember { mutableStateOf(false) }
     var detailBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
     var detailTouchDeltaY by remember { mutableFloatStateOf(0f) }
 
@@ -175,6 +176,7 @@ fun OldTestamentApp(
             readerChromeVisible = true
         }
         detailExitFromPredictive = false
+        detailEnterFromBack = false
         detailBookId = null
         if (dest != currentDest) {
             backStack = if (dest == NavDestination.BOOKS) {
@@ -234,21 +236,35 @@ fun OldTestamentApp(
                 mainTouchDeltaY = ((event.touchY - startY) / 22f).coerceIn(-12f, 12f)
                 mainBackAnim.snapTo(event.progress)
             }
-            val targetDest = if (backStack.size > 1) {
-                backStack = backStack.dropLast(1)
-                backStack.last()
-            } else {
+            if (currentDest == NavDestination.READER && readerState.currentBook != null) {
+                val bookIdToOpen = readerState.currentBook!!.id
                 backStack = listOf(NavDestination.BOOKS)
-                NavDestination.BOOKS
-            }
-            if (targetDest == NavDestination.READER) readerChromeVisible = true
-            animateToMainPage(targetDest.ordinal)
-            scope.launch {
-                mainBackAnim.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing)
-                )
+                detailEnterFromBack = true
+                detailExitFromPredictive = false
+                detailTouchDeltaY = 0f
+                detailBackAnim.snapTo(0f)
+                detailExitAnim.snapTo(0f)
+                detailBookId = bookIdToOpen
+                mainPagerState.scrollToPage(NavDestination.BOOKS.ordinal)
+                mainBackAnim.snapTo(0f)
                 mainTouchDeltaY = 0f
+            } else {
+                val targetDest = if (backStack.size > 1) {
+                    backStack = backStack.dropLast(1)
+                    backStack.last()
+                } else {
+                    backStack = listOf(NavDestination.BOOKS)
+                    NavDestination.BOOKS
+                }
+                if (targetDest == NavDestination.READER) readerChromeVisible = true
+                animateToMainPage(targetDest.ordinal)
+                scope.launch {
+                    mainBackAnim.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing)
+                    )
+                    mainTouchDeltaY = 0f
+                }
             }
         } catch (e: CancellationException) {
             scope.launch {
@@ -411,6 +427,7 @@ fun OldTestamentApp(
                                                 detailExitAnim.snapTo(0f)
                                                 detailTouchDeltaY = 0f
                                                 detailExitFromPredictive = false
+                                                detailEnterFromBack = false
                                                 detailBookId = bookId
                                             }
                                         }
@@ -485,6 +502,7 @@ fun OldTestamentApp(
                                         onClearHistory = viewModel::clearHistory,
                                         onThemeChange = viewModel::setTheme,
                                         onFollowSystemThemeChange = viewModel::setFollowSystemTheme,
+                                        onAutoLightThemeChange = viewModel::setAutoLightTheme,
                                         onAutoDarkThemeChange = viewModel::setAutoDarkTheme,
                                         onAccentOptionChange = viewModel::setAccentOption,
                                         onFontChange = viewModel::setFontFamily,
@@ -492,6 +510,7 @@ fun OldTestamentApp(
                                         onLineHeightChange = viewModel::setLineHeight,
                                         onJustifyChange = viewModel::setJustify,
                                         onShowVerseNumbersChange = viewModel::setShowVerseNumbers,
+                                        onVerseDividerStyleChange = viewModel::setVerseDividerStyle,
                                         onKeepScreenOnChange = viewModel::setKeepScreenOn,
                                         onParallelVisibilityChange = viewModel::setParallelVisibility,
                                         onSaveGithubRepo = viewModel::setGithubRepoOverride,
@@ -534,9 +553,13 @@ fun OldTestamentApp(
             // Notion-style Book Detail Screen Overlay with Android 17 Predictive Back zoom-out
             AnimatedVisibility(
                 visible = detailBook != null,
-                enter = slideInHorizontally(
-                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
-                ) { it } + fadeIn(tween(150)),
+                enter = if (detailEnterFromBack) {
+                    fadeIn(tween(220))
+                } else {
+                    slideInHorizontally(
+                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+                    ) { it } + fadeIn(tween(150))
+                },
                 exit = if (detailExitFromPredictive) {
                     ExitTransition.None
                 } else {
@@ -595,6 +618,7 @@ fun OldTestamentApp(
                 onDismiss = { showTextOptions = false },
                 onThemeChange = viewModel::setTheme,
                 onFollowSystemThemeChange = viewModel::setFollowSystemTheme,
+                onAutoLightThemeChange = viewModel::setAutoLightTheme,
                 onAutoDarkThemeChange = viewModel::setAutoDarkTheme,
                 onAccentOptionChange = viewModel::setAccentOption,
                 onFontChange = viewModel::setFontFamily,
@@ -602,6 +626,7 @@ fun OldTestamentApp(
                 onLineHeightChange = viewModel::setLineHeight,
                 onJustifyChange = viewModel::setJustify,
                 onShowVerseNumbersChange = viewModel::setShowVerseNumbers,
+                onVerseDividerStyleChange = viewModel::setVerseDividerStyle,
                 onKeepScreenOnChange = viewModel::setKeepScreenOn,
                 onParallelVisibilityChange = viewModel::setParallelVisibility
             )

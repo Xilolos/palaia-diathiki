@@ -23,6 +23,7 @@ import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.data.SearchResult
 import gr.bibles.oldtestament.data.SearchScope
 import gr.bibles.oldtestament.data.Verse
+import gr.bibles.oldtestament.data.VerseDividerStyle
 import gr.bibles.oldtestament.ui.ReaderUiState
 import gr.bibles.oldtestament.ui.SearchUiState
 import gr.bibles.oldtestament.ui.books.BookDetailScreen
@@ -449,7 +450,7 @@ class ScreenVisualAuditTest {
                             book = sampleBooks[3],
                             currentChapter = 22,
                             onSelectChapter = {},
-                            onOpenIntro = {}
+                            onOpenIntro = null
                         )
                     }
                 }
@@ -537,7 +538,7 @@ class ScreenVisualAuditTest {
                             book = sampleBooks[3],
                             currentChapter = 96,
                             onSelectChapter = {},
-                            onOpenIntro = {},
+                            onOpenIntro = null,
                             useGreekChapterNumerals = true
                         )
                     }
@@ -545,5 +546,116 @@ class ScreenVisualAuditTest {
             }
         }
         composeRule.onRoot().captureRoboImage("src/test/screenshots/chapter_picker_greek_psalms.png")
+    }
+
+    @Test
+    fun captureReaderAlternatingDividers() {
+        composeRule.setContent {
+            PhoneShell(theme = ReadingTheme.PAPER, navDest = NavDestination.READER) {
+                ReaderScreen(
+                    uiState = ReaderUiState(
+                        isLoading = false,
+                        currentBook = sampleBooks.first(),
+                        currentChapter = 1,
+                        verses = sampleVerses
+                    ),
+                    books = sampleBooks,
+                    settings = ReaderSettings(
+                        readingMode = ReadingMode.KOLITSARAS,
+                        theme = ReadingTheme.PAPER,
+                        verseDividerStyle = VerseDividerStyle.ALTERNATING
+                    ),
+                    bookmarkedVerses = setOf(1),
+                    chromeVisible = true,
+                    onChromeVisibilityChange = {},
+                    onReadingModeChange = {},
+                    onOpenBookChapter = { _, _ -> },
+                    onPreviousChapter = {},
+                    onNextChapter = {},
+                    hasPreviousChapter = false,
+                    hasNextChapter = true,
+                    onToggleBookmark = {},
+                    onVisibleVerseChanged = {},
+                    onClearTargetScroll = {},
+                    onOpenTextOptions = {}
+                )
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/reader_dividers_alternating.png")
+    }
+
+    @Test
+    fun captureReaderLineDividers() {
+        composeRule.setContent {
+            PhoneShell(theme = ReadingTheme.PAPER, navDest = NavDestination.READER) {
+                ReaderScreen(
+                    uiState = ReaderUiState(
+                        isLoading = false,
+                        currentBook = sampleBooks.first(),
+                        currentChapter = 1,
+                        verses = sampleVerses
+                    ),
+                    books = sampleBooks,
+                    settings = ReaderSettings(
+                        readingMode = ReadingMode.KOLITSARAS,
+                        theme = ReadingTheme.PAPER,
+                        verseDividerStyle = VerseDividerStyle.LINES
+                    ),
+                    bookmarkedVerses = emptySet(),
+                    chromeVisible = true,
+                    onChromeVisibilityChange = {},
+                    onReadingModeChange = {},
+                    onOpenBookChapter = { _, _ -> },
+                    onPreviousChapter = {},
+                    onNextChapter = {},
+                    hasPreviousChapter = false,
+                    hasNextChapter = true,
+                    onToggleBookmark = {},
+                    onVisibleVerseChanged = {},
+                    onClearTargetScroll = {},
+                    onOpenTextOptions = {}
+                )
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/reader_dividers_lines.png")
+    }
+
+    @Test
+    fun captureTextOptionsAutoMode() {
+        composeRule.setContent {
+            OldTestamentTheme(readingTheme = ReadingTheme.SEPIA) {
+                val palette = LocalReadingPalette.current
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(palette.background),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Surface(
+                        color = palette.surfaceElevated,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        TextOptionsContent(
+                            settings = ReaderSettings(
+                                followSystemTheme = true,
+                                autoLightTheme = ReadingTheme.SEPIA,
+                                autoDarkTheme = ReadingTheme.AMOLED,
+                                verseDividerStyle = VerseDividerStyle.ALTERNATING,
+                                readingMode = ReadingMode.PARALLEL
+                            ),
+                            onThemeChange = {},
+                            onFontChange = {},
+                            onFontSizeChange = {},
+                            onLineHeightChange = {},
+                            onJustifyChange = {},
+                            onShowVerseNumbersChange = {},
+                            onKeepScreenOnChange = {},
+                            onParallelVisibilityChange = { _, _, _ -> }
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/text_options_auto_mode.png")
     }
 }

@@ -54,11 +54,11 @@ import gr.bibles.oldtestament.data.ReaderSettings
 import gr.bibles.oldtestament.data.ReadingFont
 import gr.bibles.oldtestament.data.ReadingMode
 import gr.bibles.oldtestament.data.ReadingTheme
+import gr.bibles.oldtestament.data.VerseDividerStyle
 import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
 import gr.bibles.oldtestament.ui.theme.OldTestamentTheme
-import gr.bibles.oldtestament.ui.theme.PaperPalette
 import gr.bibles.oldtestament.ui.theme.previewAccentColor
 import gr.bibles.oldtestament.ui.theme.toFontFamily
 import gr.bibles.oldtestament.ui.theme.toPalette
@@ -71,6 +71,7 @@ fun TextOptionsSheet(
     onDismiss: () -> Unit,
     onThemeChange: (ReadingTheme) -> Unit,
     onFollowSystemThemeChange: (Boolean) -> Unit = {},
+    onAutoLightThemeChange: (ReadingTheme) -> Unit = {},
     onAutoDarkThemeChange: (ReadingTheme) -> Unit = {},
     onAccentOptionChange: (AccentOption) -> Unit = {},
     onFontChange: (ReadingFont) -> Unit,
@@ -78,6 +79,7 @@ fun TextOptionsSheet(
     onLineHeightChange: (Float) -> Unit,
     onJustifyChange: (Boolean) -> Unit,
     onShowVerseNumbersChange: (Boolean) -> Unit,
+    onVerseDividerStyleChange: (VerseDividerStyle) -> Unit = {},
     onKeepScreenOnChange: (Boolean) -> Unit,
     onParallelVisibilityChange: (Boolean, Boolean, Boolean) -> Unit
 ) {
@@ -99,6 +101,7 @@ fun TextOptionsSheet(
             settings = settings,
             onThemeChange = onThemeChange,
             onFollowSystemThemeChange = onFollowSystemThemeChange,
+            onAutoLightThemeChange = onAutoLightThemeChange,
             onAutoDarkThemeChange = onAutoDarkThemeChange,
             onAccentOptionChange = onAccentOptionChange,
             onFontChange = onFontChange,
@@ -106,6 +109,7 @@ fun TextOptionsSheet(
             onLineHeightChange = onLineHeightChange,
             onJustifyChange = onJustifyChange,
             onShowVerseNumbersChange = onShowVerseNumbersChange,
+            onVerseDividerStyleChange = onVerseDividerStyleChange,
             onKeepScreenOnChange = onKeepScreenOnChange,
             onParallelVisibilityChange = onParallelVisibilityChange
         )
@@ -117,6 +121,7 @@ fun TextOptionsContent(
     settings: ReaderSettings,
     onThemeChange: (ReadingTheme) -> Unit,
     onFollowSystemThemeChange: (Boolean) -> Unit = {},
+    onAutoLightThemeChange: (ReadingTheme) -> Unit = {},
     onAutoDarkThemeChange: (ReadingTheme) -> Unit = {},
     onAccentOptionChange: (AccentOption) -> Unit = {},
     onFontChange: (ReadingFont) -> Unit,
@@ -124,6 +129,7 @@ fun TextOptionsContent(
     onLineHeightChange: (Float) -> Unit,
     onJustifyChange: (Boolean) -> Unit,
     onShowVerseNumbersChange: (Boolean) -> Unit,
+    onVerseDividerStyleChange: (VerseDividerStyle) -> Unit = {},
     onKeepScreenOnChange: (Boolean) -> Unit,
     onParallelVisibilityChange: (Boolean, Boolean, Boolean) -> Unit
 ) {
@@ -152,6 +158,7 @@ fun TextOptionsContent(
             showParallelControls = settings.readingMode == ReadingMode.PARALLEL,
             onThemeChange = onThemeChange,
             onFollowSystemThemeChange = onFollowSystemThemeChange,
+            onAutoLightThemeChange = onAutoLightThemeChange,
             onAutoDarkThemeChange = onAutoDarkThemeChange,
             onAccentOptionChange = onAccentOptionChange,
             onFontChange = onFontChange,
@@ -159,6 +166,7 @@ fun TextOptionsContent(
             onLineHeightChange = onLineHeightChange,
             onJustifyChange = onJustifyChange,
             onShowVerseNumbersChange = onShowVerseNumbersChange,
+            onVerseDividerStyleChange = onVerseDividerStyleChange,
             onKeepScreenOnChange = onKeepScreenOnChange,
             onParallelVisibilityChange = onParallelVisibilityChange
         )
@@ -171,6 +179,7 @@ fun TextOptionsControls(
     showParallelControls: Boolean,
     onThemeChange: (ReadingTheme) -> Unit,
     onFollowSystemThemeChange: (Boolean) -> Unit = {},
+    onAutoLightThemeChange: (ReadingTheme) -> Unit = {},
     onAutoDarkThemeChange: (ReadingTheme) -> Unit = {},
     onAccentOptionChange: (AccentOption) -> Unit = {},
     onFontChange: (ReadingFont) -> Unit,
@@ -178,6 +187,7 @@ fun TextOptionsControls(
     onLineHeightChange: (Float) -> Unit,
     onJustifyChange: (Boolean) -> Unit,
     onShowVerseNumbersChange: (Boolean) -> Unit,
+    onVerseDividerStyleChange: (VerseDividerStyle) -> Unit = {},
     onKeepScreenOnChange: (Boolean) -> Unit,
     onParallelVisibilityChange: (Boolean, Boolean, Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -198,6 +208,7 @@ fun TextOptionsControls(
             ) {
                 // Auto (Follow System) Swatch
                 val autoSelected = settings.followSystemTheme
+                val autoLightPalette = settings.autoLightTheme.toPalette()
                 val autoDarkPalette = settings.autoDarkTheme.toPalette()
                 Column(
                     modifier = Modifier.weight(1f),
@@ -225,7 +236,7 @@ fun TextOptionsControls(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .background(PaperPalette.background)
+                                    .background(autoLightPalette.background)
                             )
                             Box(
                                 modifier = Modifier
@@ -314,50 +325,25 @@ fun TextOptionsControls(
             AnimatedVisibility(visible = settings.followSystemTheme) {
                 Column(
                     modifier = Modifier.padding(top = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    SectionLabel("Σκοτεινό θέμα (Αυτόματο)")
-                    val darkChoices = listOf(ReadingTheme.NIGHT, ReadingTheme.AMOLED)
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = palette.surface,
-                        border = BorderStroke(0.5.dp, palette.divider),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            darkChoices.forEach { darkTheme ->
-                                val selected = settings.autoDarkTheme == darkTheme
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .defaultMinSize(minHeight = 38.dp)
-                                        .clip(RoundedCornerShape(11.dp))
-                                        .clickable {
-                                            if (!selected) haptics.tick()
-                                            onAutoDarkThemeChange(darkTheme)
-                                        },
-                                    shape = RoundedCornerShape(11.dp),
-                                    color = if (selected) palette.surfaceElevated else Color.Transparent,
-                                    shadowElevation = if (selected) 1.dp else 0.dp
-                                ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(vertical = 8.dp)
-                                    ) {
-                                        Text(
-                                            text = darkTheme.label,
-                                            fontFamily = InterFontFamily,
-                                            fontSize = 13.sp,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = if (selected) palette.ink else palette.secondaryInk
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SectionLabel("Φωτεινό θέμα (Αυτόματο)")
+                        SegmentedChoiceRow(
+                            items = listOf(ReadingTheme.PAPER, ReadingTheme.SEPIA),
+                            selected = settings.autoLightTheme,
+                            labelOf = { it.label },
+                            onSelect = onAutoLightThemeChange
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SectionLabel("Σκοτεινό θέμα (Αυτόματο)")
+                        SegmentedChoiceRow(
+                            items = listOf(ReadingTheme.NIGHT, ReadingTheme.AMOLED),
+                            selected = settings.autoDarkTheme,
+                            labelOf = { it.label },
+                            onSelect = onAutoDarkThemeChange
+                        )
                     }
                 }
             }
@@ -583,6 +569,17 @@ fun TextOptionsControls(
             }
         }
 
+        // Verse Dividers
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("Διαχωρισμός στίχων")
+            SegmentedChoiceRow(
+                items = VerseDividerStyle.entries,
+                selected = settings.verseDividerStyle,
+                labelOf = { it.label },
+                onSelect = onVerseDividerStyleChange
+            )
+        }
+
         HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
 
         OptionToggleRow(
@@ -611,7 +608,18 @@ fun TextOptionsControls(
         )
 
         if (showParallelControls) {
-            HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+            // Verse Dividers
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("Διαχωρισμός στίχων")
+            SegmentedChoiceRow(
+                items = VerseDividerStyle.entries,
+                selected = settings.verseDividerStyle,
+                labelOf = { it.label },
+                onSelect = onVerseDividerStyleChange
+            )
+        }
+
+        HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionLabel("Κείμενα στην παράλληλη προβολή")
                 Row(
@@ -670,6 +678,60 @@ private fun SectionLabel(text: String) {
         fontWeight = FontWeight.SemiBold,
         color = palette.secondaryInk
     )
+}
+
+@Composable
+private fun <T> SegmentedChoiceRow(
+    items: List<T>,
+    selected: T,
+    labelOf: (T) -> String,
+    onSelect: (T) -> Unit
+) {
+    val palette = LocalReadingPalette.current
+    val haptics = rememberHaptics()
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = palette.surface,
+        border = BorderStroke(0.5.dp, palette.divider),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            items.forEach { item ->
+                val isSelected = item == selected
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 38.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .clickable {
+                            if (!isSelected) haptics.tick()
+                            onSelect(item)
+                        },
+                    shape = RoundedCornerShape(11.dp),
+                    color = if (isSelected) palette.surfaceElevated else Color.Transparent,
+                    shadowElevation = if (isSelected) 1.dp else 0.dp
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = labelOf(item),
+                            fontFamily = InterFontFamily,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isSelected) palette.ink else palette.secondaryInk,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -109,9 +110,10 @@ import gr.bibles.oldtestament.data.ReaderSettings
 import gr.bibles.oldtestament.data.ReadingMode
 import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.data.Verse
+import gr.bibles.oldtestament.data.VerseDividerStyle
 import gr.bibles.oldtestament.ui.ReaderUiState
-import gr.bibles.oldtestament.ui.books.BookIntroDialog
 import gr.bibles.oldtestament.ui.books.ChapterPickerSheet
+import gr.bibles.oldtestament.ui.components.EditorialLazyScrollbar
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
 import gr.bibles.oldtestament.ui.components.NestedInnerPager
 import gr.bibles.oldtestament.ui.components.rememberHaptics
@@ -164,7 +166,6 @@ fun ReaderScreen(
 
     var showChapterPicker by rememberSaveable { mutableStateOf(false) }
     var showBookSelector by rememberSaveable { mutableStateOf(false) }
-    var showBookIntro by rememberSaveable { mutableStateOf(false) }
     var selectedVerseNumber by rememberSaveable { mutableStateOf<Int?>(null) }
     val selectedVerse = remember(uiState.verses, selectedVerseNumber) {
         selectedVerseNumber?.let { num -> uiState.verses.firstOrNull { it.verseNumber == num } }
@@ -373,6 +374,15 @@ fun ReaderScreen(
                                         horizontalArrangement = Arrangement.spacedBy(24.dp)
                                     ) {
                                         Text(
+                                            text = "ΚΕΙΜΕΝΟ Ο΄ (ΕΒΔΟΜΗΚΟΝΤΑ)",
+                                            fontFamily = InterFontFamily,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = 1.sp,
+                                            color = palette.secondaryInk,
+                                            modifier = Modifier.weight(0.9f)
+                                        )
+                                        Text(
                                             text = if (pageMode == ReadingMode.PARALLEL) {
                                                 "ΕΡΜΗΝΕΙΕΣ"
                                             } else {
@@ -383,16 +393,7 @@ fun ReaderScreen(
                                             fontWeight = FontWeight.SemiBold,
                                             letterSpacing = 1.sp,
                                             color = palette.accent,
-                                            modifier = Modifier.weight(1.2f)
-                                        )
-                                        Text(
-                                            text = "ΚΕΙΜΕΝΟ Ο΄ (ΕΒΔΟΜΗΚΟΝΤΑ)",
-                                            fontFamily = InterFontFamily,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            letterSpacing = 1.sp,
-                                            color = palette.secondaryInk,
-                                            modifier = Modifier.weight(0.85f)
+                                            modifier = Modifier.weight(1.15f)
                                         )
                                     }
                                 } else {
@@ -408,11 +409,13 @@ fun ReaderScreen(
                             }
                         }
 
-                        items(uiState.verses, key = { it.id }) { verse ->
+                        itemsIndexed(uiState.verses, key = { _, it -> it.id }) { index, verse ->
                             val isBookmarked = bookmarkedVerses.contains(verse.verseNumber)
                             val isSelected = selectedVerse?.id == verse.id
                             VerseRow(
                                 verse = verse,
+                                verseIndex = index,
+                                isLastVerse = index == uiState.verses.lastIndex,
                                 mode = pageMode,
                                 settings = settings,
                                 isLandscape = isLandscape,
@@ -437,6 +440,15 @@ fun ReaderScreen(
                             )
                         }
                     }
+
+                    EditorialLazyScrollbar(
+                        state = pageListState,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(horizontalSafeInsets),
+                        topPadding = topChromeHeightDp + 6.dp,
+                        bottomPadding = if (isLandscape) 24.dp else 96.dp
+                    )
                 }
             }
         }
@@ -491,12 +503,7 @@ fun ReaderScreen(
                 showChapterPicker = false
                 onOpenBookChapter(uiState.currentBook.id, ch)
             },
-            onOpenIntro = if (uiState.currentBook.introText.isNotBlank()) {
-                {
-                    showChapterPicker = false
-                    showBookIntro = true
-                }
-            } else null,
+            onOpenIntro = null,
             useGreekChapterNumerals = settings.useGreekChapterNumerals,
             onUseGreekChapterNumeralsChange = onUseGreekChapterNumeralsChange
         )
@@ -511,13 +518,6 @@ fun ReaderScreen(
                 showBookSelector = false
                 onOpenBookChapter(book.id, 1)
             }
-        )
-    }
-
-    if (showBookIntro && uiState.currentBook != null && uiState.currentBook.introText.isNotBlank()) {
-        BookIntroDialog(
-            book = uiState.currentBook,
-            onDismiss = { showBookIntro = false }
         )
     }
 
@@ -719,6 +719,8 @@ private fun ReaderTopChrome(
 @Composable
 private fun VerseRow(
     verse: Verse,
+    verseIndex: Int,
+    isLastVerse: Boolean,
     mode: ReadingMode,
     settings: ReaderSettings,
     isLandscape: Boolean,
@@ -732,7 +734,14 @@ private fun VerseRow(
     val lineHeight = (settings.fontSizeSp * settings.lineHeightMultiplier).sp
     val align = if (settings.textAlignJustify) TextAlign.Justify else TextAlign.Start
 
-    val bgColor = if (isHighlighted) palette.highlightSurface else Color.Transparent
+    val alternating = settings.verseDividerStyle == VerseDividerStyle.ALTERNATING
+    val bgColor = when {
+        isHighlighted -> palette.highlightSurface
+        alternating && verseIndex % 2 == 1 -> palette.surface.copy(alpha = if (palette.isDark) 0.78f else 0.72f)
+        else -> Color.Transparent
+    }
+    val horizontalPad = if (alternating) 10.dp else 4.dp
+    val verticalPad = if (alternating) 9.dp else 7.dp
 
     Column(
         modifier = Modifier
@@ -740,7 +749,7 @@ private fun VerseRow(
             .clip(RoundedCornerShape(8.dp))
             .background(bgColor)
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 7.dp)
+            .padding(horizontal = horizontalPad, vertical = verticalPad)
     ) {
         when {
             isLandscape && (mode == ReadingMode.KOLITSARAS || mode == ReadingMode.TREMPELAS) -> {
@@ -765,8 +774,18 @@ private fun VerseRow(
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
                     verticalAlignment = Alignment.Top
                 ) {
+                    Text(
+                        text = lxxAnnotated,
+                        fontFamily = bodyFont,
+                        fontSize = (settings.fontSizeSp * 0.94f).sp,
+                        lineHeight = (settings.fontSizeSp * 0.94f * settings.lineHeightMultiplier).sp,
+                        textAlign = align,
+                        color = palette.secondaryInk,
+                        modifier = Modifier.weight(0.9f)
+                    )
+
                     Row(
-                        modifier = Modifier.weight(1.2f),
+                        modifier = Modifier.weight(1.15f),
                         verticalAlignment = Alignment.Top
                     ) {
                         Text(
@@ -789,19 +808,11 @@ private fun VerseRow(
                             )
                         }
                     }
-
-                    Text(
-                        text = lxxAnnotated,
-                        fontFamily = bodyFont,
-                        fontSize = (settings.fontSizeSp * 0.94f).sp,
-                        lineHeight = (settings.fontSizeSp * 0.94f * settings.lineHeightMultiplier).sp,
-                        textAlign = align,
-                        color = palette.secondaryInk,
-                        modifier = Modifier.weight(0.85f)
-                    )
                 }
-                Spacer(Modifier.height(6.dp))
-                HorizontalDivider(thickness = 0.5.dp, color = palette.divider.copy(alpha = 0.35f))
+                if (settings.verseDividerStyle == VerseDividerStyle.NONE && !isLastVerse) {
+                    Spacer(Modifier.height(6.dp))
+                    HorizontalDivider(thickness = 0.5.dp, color = palette.divider.copy(alpha = 0.35f))
+                }
             }
 
             isLandscape && mode == ReadingMode.PARALLEL && settings.parallelShowOriginal &&
@@ -836,31 +847,9 @@ private fun VerseRow(
                         horizontalArrangement = Arrangement.spacedBy(24.dp),
                         verticalAlignment = Alignment.Top
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1.2f),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            if (settings.parallelShowKolitsaras && verse.kolitsarasText.isNotBlank()) {
-                                ParallelCommentaryBlock(
-                                    label = "ΚΟΛΙΤΣΑΡΑΣ",
-                                    text = verse.kolitsarasText,
-                                    settings = settings,
-                                    accentLabel = true
-                                )
-                            }
-                            if (settings.parallelShowTrempelas && verse.trempelasText.isNotBlank()) {
-                                ParallelCommentaryBlock(
-                                    label = "ΤΡΕΜΠΕΛΑΣ",
-                                    text = verse.trempelasText,
-                                    settings = settings,
-                                    accentLabel = false
-                                )
-                            }
-                        }
-
                         if (verse.lxxText.isNotBlank()) {
                             Column(
-                                modifier = Modifier.weight(0.85f),
+                                modifier = Modifier.weight(0.9f),
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Text(
@@ -882,9 +871,33 @@ private fun VerseRow(
                                 )
                             }
                         }
+
+                        Column(
+                            modifier = Modifier.weight(1.15f),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            if (settings.parallelShowKolitsaras && verse.kolitsarasText.isNotBlank()) {
+                                ParallelCommentaryBlock(
+                                    label = "ΚΟΛΙΤΣΑΡΑΣ",
+                                    text = verse.kolitsarasText,
+                                    settings = settings,
+                                    accentLabel = true
+                                )
+                            }
+                            if (settings.parallelShowTrempelas && verse.trempelasText.isNotBlank()) {
+                                ParallelCommentaryBlock(
+                                    label = "ΤΡΕΜΠΕΛΑΣ",
+                                    text = verse.trempelasText,
+                                    settings = settings,
+                                    accentLabel = false
+                                )
+                            }
+                        }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    HorizontalDivider(thickness = 0.5.dp, color = palette.divider.copy(alpha = 0.6f))
+                    if (settings.verseDividerStyle == VerseDividerStyle.NONE && !isLastVerse) {
+                        Spacer(Modifier.height(12.dp))
+                        HorizontalDivider(thickness = 0.5.dp, color = palette.divider.copy(alpha = 0.6f))
+                    }
                 }
             }
 
@@ -943,8 +956,10 @@ private fun VerseRow(
                             )
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    HorizontalDivider(thickness = 0.5.dp, color = palette.divider.copy(alpha = 0.6f))
+                    if (settings.verseDividerStyle == VerseDividerStyle.NONE && !isLastVerse) {
+                        Spacer(Modifier.height(12.dp))
+                        HorizontalDivider(thickness = 0.5.dp, color = palette.divider.copy(alpha = 0.6f))
+                    }
                 }
             }
 
@@ -979,6 +994,11 @@ private fun VerseRow(
                     }
                 }
             }
+        }
+
+        if (settings.verseDividerStyle == VerseDividerStyle.LINES && !isLastVerse) {
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider(thickness = 0.5.dp, color = palette.divider.copy(alpha = 0.78f))
         }
     }
 }
@@ -1200,6 +1220,14 @@ private fun VerseActionSheet(
                 color = palette.secondaryInk
             )
 
+            if (verse.lxxText.isNotBlank()) {
+                ComparisonCard(
+                    title = "Πρωτότυπο (Ο΄)",
+                    body = verse.lxxText,
+                    highlighted = activeMode == ReadingMode.ORIGINAL,
+                    italic = true
+                )
+            }
             if (verse.kolitsarasText.isNotBlank()) {
                 ComparisonCard(
                     title = "Ερμηνεία Ιω. Κολιτσάρα",
@@ -1212,14 +1240,6 @@ private fun VerseActionSheet(
                     title = "Ερμηνεία Π. Τρεμπέλα",
                     body = verse.trempelasText,
                     highlighted = activeMode == ReadingMode.TREMPELAS
-                )
-            }
-            if (verse.lxxText.isNotBlank()) {
-                ComparisonCard(
-                    title = "Πρωτότυπο (Ο΄)",
-                    body = verse.lxxText,
-                    highlighted = activeMode == ReadingMode.ORIGINAL,
-                    italic = true
                 )
             }
         }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -74,6 +76,8 @@ import gr.bibles.oldtestament.data.ReadingFont
 import gr.bibles.oldtestament.data.ReadingHistoryEntity
 import gr.bibles.oldtestament.data.ReadingMode
 import gr.bibles.oldtestament.data.ReadingTheme
+import gr.bibles.oldtestament.data.VerseDividerStyle
+import gr.bibles.oldtestament.ui.components.EditorialLazyScrollbar
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
 import gr.bibles.oldtestament.ui.components.NestedInnerPager
 import gr.bibles.oldtestament.ui.components.rememberHaptics
@@ -105,6 +109,7 @@ fun LibraryScreen(
     onClearHistory: () -> Unit,
     onThemeChange: (ReadingTheme) -> Unit,
     onFollowSystemThemeChange: (Boolean) -> Unit = {},
+    onAutoLightThemeChange: (ReadingTheme) -> Unit = {},
     onAutoDarkThemeChange: (ReadingTheme) -> Unit = {},
     onAccentOptionChange: (AccentOption) -> Unit = {},
     onFontChange: (ReadingFont) -> Unit,
@@ -112,6 +117,7 @@ fun LibraryScreen(
     onLineHeightChange: (Float) -> Unit,
     onJustifyChange: (Boolean) -> Unit,
     onShowVerseNumbersChange: (Boolean) -> Unit,
+    onVerseDividerStyleChange: (VerseDividerStyle) -> Unit = {},
     onKeepScreenOnChange: (Boolean) -> Unit,
     onParallelVisibilityChange: (Boolean, Boolean, Boolean) -> Unit,
     onSaveGithubRepo: (String) -> Unit,
@@ -186,10 +192,13 @@ fun LibraryScreen(
             val tab = tabs[page]
             when (tab) {
                 LibraryTab.SAVED -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 12.dp, bottom = 116.dp)
-                    ) {
+                    val savedListState = rememberLazyListState()
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        LazyColumn(
+                            state = savedListState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(top = 12.dp, bottom = 116.dp)
+                        ) {
                         item(key = "bookmarks_header") {
                             Text(
                                 text = "Σελιδοδείκτες (${bookmarks.size})",
@@ -345,14 +354,24 @@ fun LibraryScreen(
                             }
                         }
                     }
+                    EditorialLazyScrollbar(
+                        state = savedListState,
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                        topPadding = 6.dp,
+                        bottomPadding = 96.dp
+                    )
+                }
                 }
 
                 LibraryTab.UPDATES -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 116.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
+                    val updatesListState = rememberLazyListState()
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        LazyColumn(
+                            state = updatesListState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 116.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
                         // Display & Reading Appearance Card
                         item(key = "appearance_card") {
                             Surface(
@@ -373,38 +392,64 @@ fun LibraryScreen(
                                         color = palette.ink
                                     )
 
-                                    // Live verse sample preview
+                                    // Live verse sample preview (2 verses to demonstrate verse dividers)
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
                                         color = palette.background,
                                         border = BorderStroke(0.5.dp, palette.divider),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        val sampleAnnotated = buildAnnotatedString {
-                                            if (settings.showVerseNumbers) {
-                                                withStyle(
-                                                    SpanStyle(
-                                                        fontFamily = InterFontFamily,
-                                                        fontSize = (settings.fontSizeSp * 0.68f).sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = palette.accent,
-                                                        baselineShift = BaselineShift.Superscript
-                                                    )
+                                        val previewVerses = listOf(
+                                            1 to "Ἐν ἀρχῇ ἐποίησεν ὁ Θεὸς τὸν οὐρανὸν καὶ τὴν γῆν.",
+                                            2 to "Καὶ εἶπεν ὁ Θεός· γενηθήτω φῶς. Καὶ ἐγένετο φῶς."
+                                        )
+                                        Column(modifier = Modifier.padding(6.dp)) {
+                                            previewVerses.forEachIndexed { idx, (num, sampleBody) ->
+                                                val sampleAnnotated = buildAnnotatedString {
+                                                    if (settings.showVerseNumbers) {
+                                                        withStyle(
+                                                            SpanStyle(
+                                                                fontFamily = InterFontFamily,
+                                                                fontSize = (settings.fontSizeSp * 0.68f).sp,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = palette.accent,
+                                                                baselineShift = BaselineShift.Superscript
+                                                            )
+                                                        ) {
+                                                            append("$num\u2009 ")
+                                                        }
+                                                    }
+                                                    append(sampleBody)
+                                                }
+                                                val stripeColor = if (settings.verseDividerStyle == VerseDividerStyle.ALTERNATING && idx % 2 == 1) {
+                                                    palette.surface.copy(alpha = if (palette.isDark) 0.78f else 0.72f)
+                                                } else {
+                                                    androidx.compose.ui.graphics.Color.Transparent
+                                                }
+                                                Column(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .background(stripeColor, RoundedCornerShape(8.dp))
                                                 ) {
-                                                    append("1\u2009 ")
+                                                    Text(
+                                                        text = sampleAnnotated,
+                                                        fontFamily = settings.fontFamily.toFontFamily(),
+                                                        fontSize = settings.fontSizeSp.sp,
+                                                        lineHeight = (settings.fontSizeSp * settings.lineHeightMultiplier).sp,
+                                                        textAlign = if (settings.textAlignJustify) TextAlign.Justify else TextAlign.Start,
+                                                        color = palette.ink,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)
+                                                    )
+                                                    if (settings.verseDividerStyle == VerseDividerStyle.LINES && idx == 0) {
+                                                        HorizontalDivider(
+                                                            thickness = 0.5.dp,
+                                                            color = palette.divider.copy(alpha = 0.78f),
+                                                            modifier = Modifier.padding(horizontal = 8.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
-                                            append("Ἐν ἀρχῇ ἐποίησεν ὁ Θεὸς τὸν οὐρανὸν καὶ τὴν γῆν.")
                                         }
-                                        Text(
-                                            text = sampleAnnotated,
-                                            fontFamily = settings.fontFamily.toFontFamily(),
-                                            fontSize = settings.fontSizeSp.sp,
-                                            lineHeight = (settings.fontSizeSp * settings.lineHeightMultiplier).sp,
-                                            textAlign = if (settings.textAlignJustify) TextAlign.Justify else TextAlign.Start,
-                                            color = palette.ink,
-                                            modifier = Modifier.padding(14.dp)
-                                        )
                                     }
 
                                     TextOptionsControls(
@@ -412,6 +457,7 @@ fun LibraryScreen(
                                         showParallelControls = true,
                                         onThemeChange = onThemeChange,
                                         onFollowSystemThemeChange = onFollowSystemThemeChange,
+                                        onAutoLightThemeChange = onAutoLightThemeChange,
                                         onAutoDarkThemeChange = onAutoDarkThemeChange,
                                         onAccentOptionChange = onAccentOptionChange,
                                         onFontChange = onFontChange,
@@ -419,6 +465,7 @@ fun LibraryScreen(
                                         onLineHeightChange = onLineHeightChange,
                                         onJustifyChange = onJustifyChange,
                                         onShowVerseNumbersChange = onShowVerseNumbersChange,
+                                        onVerseDividerStyleChange = onVerseDividerStyleChange,
                                         onKeepScreenOnChange = onKeepScreenOnChange,
                                         onParallelVisibilityChange = onParallelVisibilityChange
                                     )
@@ -581,6 +628,13 @@ fun LibraryScreen(
                             }
                         }
                     }
+                    EditorialLazyScrollbar(
+                        state = updatesListState,
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                        topPadding = 6.dp,
+                        bottomPadding = 96.dp
+                    )
+                }
                 }
             }
         }

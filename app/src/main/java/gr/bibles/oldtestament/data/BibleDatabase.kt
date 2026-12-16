@@ -207,12 +207,12 @@ class BibleDatabase(private val context: Context) {
         trem: String,
         lxx: String
     ): Pair<String, ReadingMode> {
+        val lxxNorm = GreekNormalizer.normalize(lxx)
+        if (tokens.all { lxxNorm.contains(it) }) return lxx to ReadingMode.ORIGINAL
         val kolNorm = GreekNormalizer.normalize(kol)
         if (tokens.all { kolNorm.contains(it) }) return kol to ReadingMode.KOLITSARAS
         val tremNorm = GreekNormalizer.normalize(trem)
         if (tokens.all { tremNorm.contains(it) }) return trem to ReadingMode.TREMPELAS
-        val lxxNorm = GreekNormalizer.normalize(lxx)
-        if (tokens.all { lxxNorm.contains(it) }) return lxx to ReadingMode.ORIGINAL
         return kol to ReadingMode.KOLITSARAS
     }
 

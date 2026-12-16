@@ -16,6 +16,7 @@ private val Context.dataStore by preferencesDataStore(name = "reader_preferences
 data class ReaderSettings(
     val theme: ReadingTheme = ReadingTheme.PAPER,
     val followSystemTheme: Boolean = false,
+    val autoLightTheme: ReadingTheme = ReadingTheme.PAPER,
     val autoDarkTheme: ReadingTheme = ReadingTheme.NIGHT,
     val accentOption: AccentOption = AccentOption.DYNAMIC,
     val fontFamily: ReadingFont = ReadingFont.LITERATA,
@@ -24,6 +25,7 @@ data class ReaderSettings(
     val textAlignJustify: Boolean = false,
     val showVerseNumbers: Boolean = true,
     val useGreekChapterNumerals: Boolean = false,
+    val verseDividerStyle: VerseDividerStyle = VerseDividerStyle.NONE,
     val keepScreenOn: Boolean = false,
     val readingMode: ReadingMode = ReadingMode.KOLITSARAS,
     val parallelShowOriginal: Boolean = true,
@@ -43,7 +45,7 @@ data class ReaderSettings(
             if (systemIsDark) {
                 if (autoDarkTheme.isDark) autoDarkTheme else ReadingTheme.NIGHT
             } else {
-                ReadingTheme.PAPER
+                if (!autoLightTheme.isDark) autoLightTheme else ReadingTheme.PAPER
             }
         } else {
             theme
@@ -55,6 +57,7 @@ class UserPreferences(private val context: Context) {
     private object Keys {
         val THEME = stringPreferencesKey("theme")
         val FOLLOW_SYSTEM_THEME = booleanPreferencesKey("follow_system_theme")
+        val AUTO_LIGHT_THEME = stringPreferencesKey("auto_light_theme")
         val AUTO_DARK_THEME = stringPreferencesKey("auto_dark_theme")
         val ACCENT_OPTION = stringPreferencesKey("accent_option")
         val FONT_FAMILY = stringPreferencesKey("font_family")
@@ -63,6 +66,7 @@ class UserPreferences(private val context: Context) {
         val JUSTIFY = booleanPreferencesKey("text_align_justify")
         val SHOW_VERSES = booleanPreferencesKey("show_verse_numbers")
         val USE_GREEK_CHAPTER_NUMERALS = booleanPreferencesKey("use_greek_chapter_numerals")
+        val VERSE_DIVIDER_STYLE = stringPreferencesKey("verse_divider_style")
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val READING_MODE = stringPreferencesKey("reading_mode")
         val PARALLEL_ORIG = booleanPreferencesKey("parallel_orig")
@@ -83,6 +87,10 @@ class UserPreferences(private val context: Context) {
             theme = prefs[Keys.THEME]?.let { runCatching { ReadingTheme.valueOf(it) }.getOrNull() }
                 ?: ReadingTheme.PAPER,
             followSystemTheme = prefs[Keys.FOLLOW_SYSTEM_THEME] ?: false,
+            autoLightTheme = prefs[Keys.AUTO_LIGHT_THEME]
+                ?.let { runCatching { ReadingTheme.valueOf(it) }.getOrNull() }
+                ?.takeIf { !it.isDark }
+                ?: ReadingTheme.PAPER,
             autoDarkTheme = prefs[Keys.AUTO_DARK_THEME]
                 ?.let { runCatching { ReadingTheme.valueOf(it) }.getOrNull() }
                 ?.takeIf { it.isDark }
@@ -96,6 +104,9 @@ class UserPreferences(private val context: Context) {
             textAlignJustify = prefs[Keys.JUSTIFY] ?: false,
             showVerseNumbers = prefs[Keys.SHOW_VERSES] ?: true,
             useGreekChapterNumerals = prefs[Keys.USE_GREEK_CHAPTER_NUMERALS] ?: false,
+            verseDividerStyle = prefs[Keys.VERSE_DIVIDER_STYLE]
+                ?.let { runCatching { VerseDividerStyle.valueOf(it) }.getOrNull() }
+                ?: VerseDividerStyle.NONE,
             keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: false,
             readingMode = prefs[Keys.READING_MODE]?.let { runCatching { ReadingMode.valueOf(it) }.getOrNull() }
                 ?: ReadingMode.KOLITSARAS,
@@ -122,6 +133,12 @@ class UserPreferences(private val context: Context) {
         it[Keys.FOLLOW_SYSTEM_THEME] = follow
     }
 
+    suspend fun setAutoLightTheme(theme: ReadingTheme) = update {
+        if (!theme.isDark) {
+            it[Keys.AUTO_LIGHT_THEME] = theme.name
+        }
+    }
+
     suspend fun setAutoDarkTheme(theme: ReadingTheme) = update {
         if (theme.isDark) {
             it[Keys.AUTO_DARK_THEME] = theme.name
@@ -138,6 +155,9 @@ class UserPreferences(private val context: Context) {
     suspend fun setShowVerseNumbers(show: Boolean) = update { it[Keys.SHOW_VERSES] = show }
     suspend fun setUseGreekChapterNumerals(useGreek: Boolean) = update {
         it[Keys.USE_GREEK_CHAPTER_NUMERALS] = useGreek
+    }
+    suspend fun setVerseDividerStyle(style: VerseDividerStyle) = update {
+        it[Keys.VERSE_DIVIDER_STYLE] = style.name
     }
     suspend fun setKeepScreenOn(keepOn: Boolean) = update { it[Keys.KEEP_SCREEN_ON] = keepOn }
     suspend fun setReadingMode(mode: ReadingMode) = update { it[Keys.READING_MODE] = mode.name }

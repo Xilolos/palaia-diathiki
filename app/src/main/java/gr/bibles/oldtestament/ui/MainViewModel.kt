@@ -19,6 +19,7 @@ import gr.bibles.oldtestament.data.SearchScope
 import gr.bibles.oldtestament.data.UserDatabase
 import gr.bibles.oldtestament.data.UserPreferences
 import gr.bibles.oldtestament.data.Verse
+import gr.bibles.oldtestament.data.VerseDividerStyle
 import gr.bibles.oldtestament.updater.AppUpdater
 import gr.bibles.oldtestament.updater.ReleaseInfo
 import gr.bibles.oldtestament.updater.UpdateState
@@ -266,6 +267,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setReadingMode(mode: ReadingMode) = viewModelScope.launch { prefs.setReadingMode(mode) }
     fun setTheme(theme: ReadingTheme) = viewModelScope.launch { prefs.setTheme(theme) }
     fun setFollowSystemTheme(follow: Boolean) = viewModelScope.launch { prefs.setFollowSystemTheme(follow) }
+    fun setAutoLightTheme(theme: ReadingTheme) = viewModelScope.launch { prefs.setAutoLightTheme(theme) }
     fun setAutoDarkTheme(theme: ReadingTheme) = viewModelScope.launch { prefs.setAutoDarkTheme(theme) }
     fun setAccentOption(option: AccentOption) = viewModelScope.launch { prefs.setAccentOption(option) }
     fun setFontFamily(font: ReadingFont) = viewModelScope.launch { prefs.setFontFamily(font) }
@@ -275,6 +277,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setShowVerseNumbers(show: Boolean) = viewModelScope.launch { prefs.setShowVerseNumbers(show) }
     fun setUseGreekChapterNumerals(useGreek: Boolean) =
         viewModelScope.launch { prefs.setUseGreekChapterNumerals(useGreek) }
+    fun setVerseDividerStyle(style: VerseDividerStyle) =
+        viewModelScope.launch { prefs.setVerseDividerStyle(style) }
     fun setKeepScreenOn(keepOn: Boolean) = viewModelScope.launch { prefs.setKeepScreenOn(keepOn) }
     fun setParallelVisibility(orig: Boolean, kol: Boolean, trem: Boolean) =
         viewModelScope.launch { prefs.setParallelVisibility(orig, kol, trem) }

@@ -2,6 +2,9 @@ package gr.bibles.oldtestament
 
 import gr.bibles.oldtestament.data.BibleDatabase
 import gr.bibles.oldtestament.data.GreekNormalizer
+import gr.bibles.oldtestament.data.ReaderSettings
+import gr.bibles.oldtestament.data.ReadingMode
+import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.data.SearchScope
 import gr.bibles.oldtestament.updater.AppUpdater
 import org.junit.Assert.assertEquals
@@ -123,5 +126,46 @@ class GreekNormalizerTest {
         assertEquals("0", GreekNormalizer.toGreekNumeral(0))
         assertEquals("16", GreekNormalizer.formatChapterNumber(16, useGreekNumerals = false))
         assertEquals("ΙΣΤ", GreekNormalizer.formatChapterNumber(16, useGreekNumerals = true))
+    }
+
+    @Test
+    fun readingModesAndSearchScopesPutOriginalFirst() {
+        assertEquals(
+            listOf(
+                ReadingMode.ORIGINAL,
+                ReadingMode.KOLITSARAS,
+                ReadingMode.TREMPELAS,
+                ReadingMode.PARALLEL
+            ),
+            ReadingMode.entries
+        )
+        assertEquals(
+            listOf(
+                SearchScope.ALL,
+                SearchScope.ORIGINAL,
+                SearchScope.KOLITSARAS,
+                SearchScope.TREMPELAS
+            ),
+            SearchScope.entries
+        )
+    }
+
+    @Test
+    fun autoThemeResolvesChosenLightAndDarkThemes() {
+        val sepiaAmoled = ReaderSettings(
+            followSystemTheme = true,
+            autoLightTheme = ReadingTheme.SEPIA,
+            autoDarkTheme = ReadingTheme.AMOLED
+        )
+        assertEquals(ReadingTheme.SEPIA, sepiaAmoled.resolveTheme(systemIsDark = false))
+        assertEquals(ReadingTheme.AMOLED, sepiaAmoled.resolveTheme(systemIsDark = true))
+
+        val paperNight = ReaderSettings(
+            followSystemTheme = true,
+            autoLightTheme = ReadingTheme.PAPER,
+            autoDarkTheme = ReadingTheme.NIGHT
+        )
+        assertEquals(ReadingTheme.PAPER, paperNight.resolveTheme(systemIsDark = false))
+        assertEquals(ReadingTheme.NIGHT, paperNight.resolveTheme(systemIsDark = true))
     }
 }

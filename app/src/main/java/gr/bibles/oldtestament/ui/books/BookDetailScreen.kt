@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -66,6 +67,7 @@ import gr.bibles.oldtestament.data.BookCategory
 import gr.bibles.oldtestament.data.GreekNormalizer
 import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.ui.components.ChapterNumberingToggle
+import gr.bibles.oldtestament.ui.components.EditorialLazyScrollbar
 import gr.bibles.oldtestament.ui.components.OrthodoxBannerImage
 import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
@@ -115,6 +117,7 @@ fun BookDetailScreen(
         }
     }
     val chapterRows = remember(chapters, columns) { chapters.chunked(columns) }
+    val listState = rememberLazyListState()
     val horizontalSafeInsets = WindowInsets.safeDrawing
         .only(WindowInsetsSides.Horizontal)
         .asPaddingValues()
@@ -125,6 +128,7 @@ fun BookDetailScreen(
             .background(palette.background)
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .navigationBarsPadding(),
@@ -395,6 +399,16 @@ fun BookDetailScreen(
                 }
             }
         }
+
+        EditorialLazyScrollbar(
+            state = listState,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            topPadding = 8.dp,
+            bottomPadding = 16.dp
+        )
 
         // Floating circular Back button over banner
         Box(

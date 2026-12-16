@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -63,6 +64,7 @@ import gr.bibles.oldtestament.data.GreekNormalizer
 import gr.bibles.oldtestament.data.SearchResult
 import gr.bibles.oldtestament.data.SearchScope
 import gr.bibles.oldtestament.ui.SearchUiState
+import gr.bibles.oldtestament.ui.components.EditorialLazyScrollbar
 import gr.bibles.oldtestament.ui.components.EditorialSearchField
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
 import gr.bibles.oldtestament.ui.components.NestedInnerPager
@@ -277,23 +279,33 @@ fun SearchScreen(
                     }
                 }
                 else -> {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .nestedScroll(clearFocusOnDrag),
-                        contentPadding = PaddingValues(top = 2.dp, bottom = 116.dp)
-                    ) {
-                        items(uiState.results, key = { "${it.verseId}_${it.matchedMode.name}" }) { item ->
-                            SearchResultRow(
-                                result = item,
-                                query = uiState.query,
-                                onClick = {
-                                    focusManager.clearFocus(force = true)
-                                    keyboardController?.hide()
-                                    onResultClick(item)
-                                }
-                            )
+                    val searchListState = rememberLazyListState()
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        LazyColumn(
+                            state = searchListState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .nestedScroll(clearFocusOnDrag),
+                            contentPadding = PaddingValues(top = 2.dp, bottom = 116.dp)
+                        ) {
+                            items(uiState.results, key = { "${it.verseId}_${it.matchedMode.name}" }) { item ->
+                                SearchResultRow(
+                                    result = item,
+                                    query = uiState.query,
+                                    onClick = {
+                                        focusManager.clearFocus(force = true)
+                                        keyboardController?.hide()
+                                        onResultClick(item)
+                                    }
+                                )
+                            }
                         }
+                        EditorialLazyScrollbar(
+                            state = searchListState,
+                            modifier = Modifier.align(Alignment.CenterEnd),
+                            topPadding = 6.dp,
+                            bottomPadding = 96.dp
+                        )
                     }
                 }
             }

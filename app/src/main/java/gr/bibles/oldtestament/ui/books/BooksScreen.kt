@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -80,6 +81,7 @@ import gr.bibles.oldtestament.data.BookCategory
 import gr.bibles.oldtestament.data.GreekNormalizer
 import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.ui.components.ChapterNumberingToggle
+import gr.bibles.oldtestament.ui.components.EditorialLazyScrollbar
 import gr.bibles.oldtestament.ui.components.EditorialSearchField
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
 import gr.bibles.oldtestament.ui.components.NestedInnerPager
@@ -223,12 +225,15 @@ fun BooksScreen(
             val appendixBooks = remember(filteredBooks, tab) {
                 if (tab == BookCategoryTab.ALL) filteredBooks.filter { it.isAppendix } else emptyList()
             }
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .nestedScroll(clearFocusOnDrag),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 116.dp)
-            ) {
+            val booksListState = rememberLazyListState()
+            Box(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = booksListState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(clearFocusOnDrag),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 116.dp)
+                ) {
                 if (showContinueReading && currentBook != null && tab == BookCategoryTab.ALL && filterQuery.isBlank()) {
                     item(key = "continue_row") {
                         Column(
@@ -324,6 +329,13 @@ fun BooksScreen(
                         )
                     }
                 }
+            }
+            EditorialLazyScrollbar(
+                state = booksListState,
+                modifier = Modifier.align(Alignment.CenterEnd),
+                topPadding = 6.dp,
+                bottomPadding = 96.dp
+            )
             }
         }
     }

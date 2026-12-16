@@ -13,17 +13,23 @@ enum class BookCategory(val dbKey: String, val label: String, val shortLabel: St
 }
 
 enum class ReadingMode(val label: String, val shortLabel: String) {
+    ORIGINAL("Πρωτότυπο Ο΄", "Ο΄"),
     KOLITSARAS("Ερμηνεία Κολιτσάρα", "Κολιτσάρας"),
     TREMPELAS("Ερμηνεία Τρεμπέλα", "Τρεμπέλας"),
-    ORIGINAL("Πρωτότυπο Ο΄", "Ο΄"),
     PARALLEL("Παράλληλη προβολή", "Παράλληλα")
 }
 
 enum class SearchScope(val label: String) {
     ALL("Όλα"),
+    ORIGINAL("Πρωτότυπο Ο΄"),
     KOLITSARAS("Κολιτσάρας"),
-    TREMPELAS("Τρεμπέλας"),
-    ORIGINAL("Πρωτότυπο Ο΄")
+    TREMPELAS("Τρεμπέλας")
+}
+
+enum class VerseDividerStyle(val label: String) {
+    NONE("Χωρίς"),
+    ALTERNATING("Εναλλάξ"),
+    LINES("Γραμμές")
 }
 
 enum class ReadingTheme(val label: String, val isDark: Boolean) {
