@@ -402,6 +402,7 @@ fun BookDetailScreen(
 
         EditorialLazyScrollbar(
             state = listState,
+            contentKey = book.id,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .statusBarsPadding()

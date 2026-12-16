@@ -14,12 +14,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.ui.components.EditorialLazyScrollbar
@@ -41,34 +42,46 @@ class ScrollbarInteractionTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private fun setUpVariableHeightList(): Pair<LazyListState, CoroutineScope> {
+    private fun setUpList(
+        itemCount: Int = 60,
+        heightForIndex: (Int) -> Dp = { idx -> if (idx % 2 == 0) 36.dp else 210.dp }
+    ): Triple<LazyListState, CoroutineScope, Float> {
         lateinit var listState: LazyListState
         lateinit var scope: CoroutineScope
+        var densityPxPerDp = 1f
 
         composeRule.setContent {
+            densityPxPerDp = LocalDensity.current.density
             OldTestamentTheme(readingTheme = ReadingTheme.PAPER) {
                 listState = rememberLazyListState()
                 scope = rememberCoroutineScope()
-                VariableHeightListWithScrollbar(state = listState)
+                VariableHeightListWithScrollbar(
+                    state = listState,
+                    itemCount = itemCount,
+                    heightForIndex = heightForIndex
+                )
             }
         }
         composeRule.waitForIdle()
-        return listState to scope
+        return Triple(listState, scope, densityPxPerDp)
     }
 
     @Composable
-    private fun VariableHeightListWithScrollbar(state: LazyListState) {
+    private fun VariableHeightListWithScrollbar(
+        state: LazyListState,
+        itemCount: Int,
+        heightForIndex: (Int) -> Dp
+    ) {
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 state = state,
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(60, key = { it }) { idx ->
-                    val itemHeight = if (idx % 2 == 0) 36.dp else 210.dp
+                items(itemCount, key = { it }) { idx ->
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(itemHeight)
+                            .height(heightForIndex(idx))
                             .padding(horizontal = 16.dp, vertical = 6.dp)
                     ) {
                         Text("Στίχος ${idx + 1}")
@@ -77,6 +90,7 @@ class ScrollbarInteractionTest {
             }
             EditorialLazyScrollbar(
                 state = state,
+                contentKey = itemCount,
                 modifier = Modifier.align(Alignment.CenterEnd),
                 topPadding = 8.dp,
                 bottomPadding = 8.dp
@@ -86,7 +100,7 @@ class ScrollbarInteractionTest {
 
     @Test
     fun thumbHeightStaysConstantAcrossVariableHeightItems() {
-        val (listState, scope) = setUpVariableHeightList()
+        val (listState, scope, _) = setUpList()
 
         val heights = mutableListOf<Float>()
         for (targetIndex in listOf(0, 15, 35, 59)) {
@@ -112,74 +126,93 @@ class ScrollbarInteractionTest {
     }
 
     @Test
-    fun thumbMovesMonotonicallyDownWhileScrolling() {
-        val (listState, scope) = setUpVariableHeightList()
-
-        val tops = mutableListOf<Float>()
-        for (targetIndex in listOf(0, 6, 14, 24, 36, 48, 59)) {
-            composeRule.runOnUiThread {
-                scope.launch {
-                    if (targetIndex == 59) {
-                        listState.scrollToItem(59, 100_000)
-                    } else {
-                        listState.scrollToItem(targetIndex)
-                    }
-                }
-            }
-            composeRule.waitForIdle()
-            val bounds = composeRule.onNodeWithTag("editorial_scrollbar_thumb").getUnclippedBoundsInRoot()
-            tops.add(bounds.top.value)
+    fun thumbMovesProportionallyToPixelLengthNotVerseCount() {
+        // First 10 items: 300dp each (3000dp total). Remaining 50 items: 30dp each (1500dp total).
+        // Total height = 4500dp on 915dp screen -> max scroll = ~3585dp.
+        // At item 10, scrolled = 3000dp (~84% of true maxScroll, or ~67% of total), even though index 10/60 is only 16.7%!
+        val (listState, scope, _) = setUpList(itemCount = 60) { idx ->
+            if (idx < 10) 300.dp else 30.dp
         }
 
-        for (i in 1 until tops.size) {
-            assertTrue(
-                "Thumb jumped backwards between step ${i - 1} and $i: $tops",
-                tops[i] >= tops[i - 1]
+        val trackBounds = composeRule.onNodeWithTag("editorial_scrollbar_track").getUnclippedBoundsInRoot()
+        val thumbStart = composeRule.onNodeWithTag("editorial_scrollbar_thumb").getUnclippedBoundsInRoot()
+        val thumbHeightDp = (thumbStart.bottom - thumbStart.top).value
+        val maxOffsetDp = (trackBounds.bottom - trackBounds.top).value - thumbHeightDp
+
+        composeRule.runOnUiThread {
+            scope.launch { listState.scrollToItem(10) }
+        }
+        composeRule.waitForIdle()
+
+        val thumbAt10 = composeRule.onNodeWithTag("editorial_scrollbar_thumb").getUnclippedBoundsInRoot()
+        val progressAt10 = (thumbAt10.top.value - trackBounds.top.value) / maxOffsetDp
+        assertTrue(
+            "Expected pixel-length progress at item 10/60 to be > 0.50 (was $progressAt10)",
+            progressAt10 > 0.50f
+        )
+    }
+
+    @Test
+    fun touchingEmptyTrackDoesNotScrollOrGrabThumb() {
+        val (listState, _, _) = setUpList()
+
+        // Swipe on the bottom empty part of the track (y = 82%..95%), far below the thumb at top
+        composeRule.onNodeWithTag("editorial_scrollbar_track").performTouchInput {
+            swipe(
+                start = Offset(centerX, height * 0.82f),
+                end = Offset(centerX, height * 0.95f),
+                durationMillis = 200
             )
         }
-        assertTrue("Expected thumb to move downward across list: $tops", tops.last() > tops.first() + 100f)
+        composeRule.waitForIdle()
+
+        assertEquals(
+            "Empty track swipe should not scroll list",
+            0,
+            listState.firstVisibleItemIndex
+        )
     }
 
     @Test
     fun draggingScrollbarThumbScrollsListDownAndBackUp() {
-        val (listState, _) = setUpVariableHeightList()
+        val (listState, _, density) = setUpList()
 
-        val thumbStart = composeRule.onNodeWithTag("editorial_scrollbar_thumb").getBoundsInRoot()
-        val trackBounds = composeRule.onNodeWithTag("editorial_scrollbar_track").getBoundsInRoot()
-        val thumbCenterY = (thumbStart.top.value + thumbStart.bottom.value) / 2f
-        val trackHeightPx = (trackBounds.bottom.value - trackBounds.top.value)
+        val trackBounds = composeRule.onNodeWithTag("editorial_scrollbar_track").getUnclippedBoundsInRoot()
+        val thumbBounds = composeRule.onNodeWithTag("editorial_scrollbar_thumb").getUnclippedBoundsInRoot()
+        val hitBounds = composeRule.onNodeWithTag("editorial_scrollbar_thumb_hitbox").getUnclippedBoundsInRoot()
 
-        // Drag from thumb near top down to near bottom
-        composeRule.onNodeWithTag("editorial_scrollbar_track").performTouchInput {
-            val startY = (thumbCenterY - trackBounds.top.value) / trackHeightPx * height
+        val travelDp = (trackBounds.bottom.value - thumbBounds.bottom.value).coerceAtLeast(100f)
+        val travelPx = travelDp * density
+
+        // Drag directly on the thumb hitbox down to the bottom of the track
+        composeRule.onNodeWithTag("editorial_scrollbar_thumb_hitbox").performTouchInput {
             swipe(
-                start = Offset(centerX, startY.coerceIn(10f, height - 10f)),
-                end = Offset(centerX, height * 0.94f),
-                durationMillis = 320
+                start = Offset(centerX, centerY),
+                end = Offset(centerX, centerY + travelPx),
+                durationMillis = 360
             )
         }
         composeRule.waitForIdle()
 
         assertTrue(
-            "Expected dragging down to reach lower items, firstVisible=${listState.firstVisibleItemIndex}, canScrollForward=${listState.canScrollForward}",
+            "Expected dragging thumb down to scroll to bottom, firstVisible=${listState.firstVisibleItemIndex}, canScrollForward=${listState.canScrollForward}",
             listState.firstVisibleItemIndex >= 25 || !listState.canScrollForward
         )
 
-        // Now drag back from bottom thumb position to top
-        val thumbAfterDown = composeRule.onNodeWithTag("editorial_scrollbar_thumb").getBoundsInRoot()
-        val thumbAfterCenterY = (thumbAfterDown.top.value + thumbAfterDown.bottom.value) / 2f
-        composeRule.onNodeWithTag("editorial_scrollbar_track").performTouchInput {
-            val startY = (thumbAfterCenterY - trackBounds.top.value) / trackHeightPx * height
+        // Drag directly on the thumb hitbox at the bottom back up to the top
+        val hitBottom = composeRule.onNodeWithTag("editorial_scrollbar_thumb_hitbox").getUnclippedBoundsInRoot()
+        val returnTravelPx = (hitBottom.top.value - hitBounds.top.value).coerceAtLeast(travelDp) * density
+        composeRule.onNodeWithTag("editorial_scrollbar_thumb_hitbox").performTouchInput {
             swipe(
-                start = Offset(centerX, startY.coerceIn(10f, height - 10f)),
-                end = Offset(centerX, height * 0.03f),
-                durationMillis = 320
+                start = Offset(centerX, centerY),
+                end = Offset(centerX, centerY - returnTravelPx),
+                durationMillis = 360
             )
         }
         composeRule.waitForIdle()
 
         assertTrue(
-            "Expected dragging back up to return near top, firstVisible=${listState.firstVisibleItemIndex}",
+            "Expected dragging thumb back up to return near top, firstVisible=${listState.firstVisibleItemIndex}",
             listState.firstVisibleItemIndex <= 2
         )
     }

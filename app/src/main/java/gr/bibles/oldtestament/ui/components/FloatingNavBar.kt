@@ -142,7 +142,6 @@ fun FloatingNavBar(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalReadingPalette.current
-    val haptics = rememberHaptics()
 
     AnimatedVisibility(
         visible = visible,
@@ -178,12 +177,12 @@ fun FloatingNavBar(
                         // Interpolate alpha from highlightSurface.copy(alpha = 0f) to prevent dark-RGB flash
                         val bgColor by animateColorAsState(
                             targetValue = if (isSelected) palette.highlightSurface else palette.highlightSurface.copy(alpha = 0f),
-                            animationSpec = tween(durationMillis = 180),
+                            animationSpec = tween(durationMillis = 130),
                             label = "navPillBg"
                         )
                         val contentColor by animateColorAsState(
                             targetValue = if (isSelected) palette.accent else palette.secondaryInk,
-                            animationSpec = tween(durationMillis = 180),
+                            animationSpec = tween(durationMillis = 130),
                             label = "navPillContent"
                         )
 
@@ -196,12 +195,7 @@ fun FloatingNavBar(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
                                     role = Role.Tab,
-                                    onClick = {
-                                        if (!isSelected) {
-                                            haptics.tick()
-                                        }
-                                        onSelect(dest)
-                                    }
+                                    onClick = { onSelect(dest) }
                                 )
                                 .padding(
                                     horizontal = if (isSelected) 16.dp else 14.dp,
@@ -219,13 +213,13 @@ fun FloatingNavBar(
                             AnimatedVisibility(
                                 visible = isSelected,
                                 enter = expandHorizontally(
-                                    animationSpec = tween(durationMillis = 220),
+                                    animationSpec = tween(durationMillis = 150),
                                     expandFrom = Alignment.Start
-                                ) + fadeIn(tween(durationMillis = 180)),
+                                ) + fadeIn(tween(durationMillis = 130)),
                                 exit = shrinkHorizontally(
-                                    animationSpec = tween(durationMillis = 180),
+                                    animationSpec = tween(durationMillis = 110),
                                     shrinkTowards = Alignment.Start
-                                ) + fadeOut(tween(durationMillis = 120))
+                                ) + fadeOut(tween(durationMillis = 90))
                             ) {
                                 Row {
                                     Spacer(Modifier.width(7.dp))

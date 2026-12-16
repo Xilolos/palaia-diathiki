@@ -443,6 +443,7 @@ fun ReaderScreen(
 
                     EditorialLazyScrollbar(
                         state = pageListState,
+                        contentKey = "${uiState.currentBook?.id}_${uiState.currentChapter}_$pageMode",
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .padding(horizontalSafeInsets),
