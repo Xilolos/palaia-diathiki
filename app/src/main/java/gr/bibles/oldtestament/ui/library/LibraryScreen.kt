@@ -442,8 +442,10 @@ fun LibraryScreen(
                                                     )
                                                     if (settings.verseDividerStyle == VerseDividerStyle.LINES && idx == 0) {
                                                         HorizontalDivider(
-                                                            thickness = 0.5.dp,
-                                                            color = palette.divider.copy(alpha = 0.78f),
+                                                            thickness = 1.dp,
+                                                            color = palette.secondaryInk.copy(
+                                                                alpha = if (palette.isDark) 0.38f else 0.30f
+                                                            ),
                                                             modifier = Modifier.padding(horizontal = 8.dp)
                                                         )
                                                     }

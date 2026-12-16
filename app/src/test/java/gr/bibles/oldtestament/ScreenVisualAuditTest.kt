@@ -621,6 +621,42 @@ class ScreenVisualAuditTest {
     }
 
     @Test
+    fun captureReaderLineDividersAmoled() {
+        composeRule.setContent {
+            PhoneShell(theme = ReadingTheme.AMOLED, navDest = NavDestination.READER) {
+                ReaderScreen(
+                    uiState = ReaderUiState(
+                        isLoading = false,
+                        currentBook = sampleBooks.first(),
+                        currentChapter = 1,
+                        verses = sampleVerses
+                    ),
+                    books = sampleBooks,
+                    settings = ReaderSettings(
+                        readingMode = ReadingMode.KOLITSARAS,
+                        theme = ReadingTheme.AMOLED,
+                        verseDividerStyle = VerseDividerStyle.LINES
+                    ),
+                    bookmarkedVerses = emptySet(),
+                    chromeVisible = true,
+                    onChromeVisibilityChange = {},
+                    onReadingModeChange = {},
+                    onOpenBookChapter = { _, _ -> },
+                    onPreviousChapter = {},
+                    onNextChapter = {},
+                    hasPreviousChapter = false,
+                    hasNextChapter = true,
+                    onToggleBookmark = {},
+                    onVisibleVerseChanged = {},
+                    onClearTargetScroll = {},
+                    onOpenTextOptions = {}
+                )
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/reader_dividers_lines_amoled.png")
+    }
+
+    @Test
     fun captureTextOptionsAutoMode() {
         composeRule.setContent {
             OldTestamentTheme(readingTheme = ReadingTheme.SEPIA) {

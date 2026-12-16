@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -22,7 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,18 +31,19 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Minimal editorial right-edge scrollbar for LazyColumn with direct vertical thumb dragging.
- * Always remains subtly visible when content overflows so the user can spot and grab it cleanly,
- * while never intercepting horizontal pager or back-edge swipes.
+ * Minimal editorial right-edge scrollbar for LazyColumn with constant thumb height,
+ * strictly monotonic progress tracking, Android system-gesture exclusion over the thumb,
+ * and lag-free vertical drag scrubbing.
  */
 @Composable
 fun EditorialLazyScrollbar(
@@ -61,12 +63,13 @@ fun EditorialLazyScrollbar(
     val palette = LocalReadingPalette.current
     val haptics = rememberHaptics()
     val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
 
     var isDragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
     var dragTouchOffsetPx by remember { mutableFloatStateOf(0f) }
+    var dragScrollableSpan by remember { mutableFloatStateOf(1f) }
     var recentlyActive by remember { mutableStateOf(false) }
+    val dragTargets = remember { Channel<Float>(Channel.CONFLATED) }
 
     LaunchedEffect(state.isScrollInProgress, isDragging) {
         if (state.isScrollInProgress || isDragging) {
@@ -79,8 +82,8 @@ fun EditorialLazyScrollbar(
 
     val targetAlpha = when {
         isDragging -> 1f
-        recentlyActive -> 0.68f
-        else -> 0.32f
+        recentlyActive -> 0.72f
+        else -> 0.42f
     }
     val thumbAlpha by animateFloatAsState(
         targetValue = targetAlpha,
@@ -89,9 +92,9 @@ fun EditorialLazyScrollbar(
     )
     val thumbWidth by animateDpAsState(
         targetValue = when {
-            isDragging -> 6.dp
-            recentlyActive -> 4.5.dp
-            else -> 3.5.dp
+            isDragging -> 8.dp
+            recentlyActive -> 5.dp
+            else -> 4.dp
         },
         animationSpec = tween(durationMillis = 140),
         label = "scrollbarWidth"
@@ -102,101 +105,163 @@ fun EditorialLazyScrollbar(
         label = "scrollbarColor"
     )
 
+    val scrollProgress by remember(state) {
+        derivedStateOf {
+            val layoutInfo = state.layoutInfo
+            val totalItems = layoutInfo.totalItemsCount
+            val visibleItems = layoutInfo.visibleItemsInfo
+            when {
+                totalItems <= 0 || visibleItems.isEmpty() -> 0f
+                !state.canScrollBackward -> 0f
+                !state.canScrollForward -> 1f
+                else -> {
+                    val first = visibleItems.first()
+                    val last = visibleItems.last()
+                    val firstItemFraction =
+                        (state.firstVisibleItemScrollOffset.toFloat() / first.size.coerceAtLeast(1))
+                            .coerceIn(0f, 1f)
+                    val itemsAbove = (first.index + firstItemFraction).coerceAtLeast(0f)
+                    val viewportBottom = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding
+                    val lastVisibleFraction =
+                        ((viewportBottom - last.offset).toFloat() / last.size.coerceAtLeast(1))
+                            .coerceIn(0f, 1f)
+                    val itemsBelow =
+                        (totalItems.toFloat() - (last.index + lastVisibleFraction)).coerceAtLeast(0f)
+                    val denom = itemsAbove + itemsBelow
+                    if (denom <= 0.001f) 0f else (itemsAbove / denom).coerceIn(0f, 1f)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(state) {
+        for (f in dragTargets) {
+            val layoutInfo = state.layoutInfo
+            val totalItems = layoutInfo.totalItemsCount
+            if (totalItems <= 0) continue
+            when {
+                f <= 0.002f -> state.scrollToItem(0, 0)
+                f >= 0.995f -> state.scrollToItem((totalItems - 1).coerceAtLeast(0), 100_000)
+                else -> {
+                    val exactItem = (f * dragScrollableSpan).coerceIn(0f, (totalItems - 1).toFloat())
+                    val targetIdx = exactItem.toInt().coerceIn(0, totalItems - 1)
+                    val visibleItems = layoutInfo.visibleItemsInfo
+                    val itemHeightEstimate = visibleItems.firstOrNull { it.index == targetIdx }?.size
+                        ?: visibleItems.takeIf { it.isNotEmpty() }?.let { list ->
+                            list.sumOf { it.size } / list.size
+                        }
+                        ?: 48
+                    val offset = ((exactItem - targetIdx) * itemHeightEstimate.coerceAtLeast(1))
+                        .roundToInt()
+                        .coerceAtLeast(0)
+                    state.scrollToItem(index = targetIdx, scrollOffset = offset)
+                }
+            }
+        }
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxHeight()
             .padding(top = topPadding, bottom = bottomPadding)
-            .width(28.dp)
+            .width(36.dp)
     ) {
-        val trackHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
-        val layoutInfo = state.layoutInfo
-        val totalItems = layoutInfo.totalItemsCount.coerceAtLeast(1)
-        val visibleItems = layoutInfo.visibleItemsInfo
-        val visibleCount = visibleItems.size.coerceAtLeast(1)
-
-        val avgItemHeightPx = if (visibleItems.isNotEmpty()) {
-            visibleItems.sumOf { it.size }.toFloat() / visibleItems.size
-        } else {
-            48f
-        }.coerceAtLeast(1f)
-
-        val minThumbPx = with(density) { 44.dp.toPx() }
-        val maxThumbPx = (trackHeightPx * 0.45f).coerceAtLeast(minThumbPx)
-        val proportionalThumbPx = trackHeightPx * (visibleCount.toFloat() / totalItems.toFloat())
-        val thumbHeightPx = proportionalThumbPx.coerceIn(minThumbPx, maxThumbPx)
-        val thumbHeightDp = with(density) { thumbHeightPx.toDp() }
-        val maxThumbOffsetPx = (trackHeightPx - thumbHeightPx).coerceAtLeast(1f)
-
-        val scrollProgress = remember(
-            state.firstVisibleItemIndex,
-            state.firstVisibleItemScrollOffset,
-            state.canScrollBackward,
-            state.canScrollForward,
-            totalItems,
-            avgItemHeightPx,
-            layoutInfo.viewportStartOffset,
-            layoutInfo.viewportEndOffset
-        ) {
-            when {
-                !state.canScrollBackward -> 0f
-                !state.canScrollForward -> 1f
-                else -> {
-                    val viewportHeightPx = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset)
-                        .toFloat()
-                        .coerceAtLeast(1f)
-                    val estimatedContentPx = (totalItems * avgItemHeightPx).coerceAtLeast(viewportHeightPx + 1f)
-                    val maxScrollPx = (estimatedContentPx - viewportHeightPx).coerceAtLeast(1f)
-                    val currentScrollPx = state.firstVisibleItemIndex * avgItemHeightPx +
-                        state.firstVisibleItemScrollOffset
-                    (currentScrollPx / maxScrollPx).coerceIn(0f, 1f)
-                }
-            }
+        val totalItems = state.layoutInfo.totalItemsCount.coerceAtLeast(1)
+        val thumbHeightDp = remember(totalItems, maxHeight) {
+            val ratio = (8f / (totalItems + 6f)).coerceIn(0.08f, 0.28f)
+            (maxHeight * ratio).coerceIn(48.dp, 88.dp)
         }
+        val trackHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
+        val thumbHeightPx = with(density) { thumbHeightDp.toPx() }.coerceAtMost(trackHeightPx)
+        val maxThumbOffsetPx = (trackHeightPx - thumbHeightPx).coerceAtLeast(1f)
 
         val effectiveProgress = if (isDragging) dragFraction else scrollProgress
         val thumbOffsetPx = (effectiveProgress * maxThumbOffsetPx).coerceIn(0f, maxThumbOffsetPx)
 
-        val grabSlopPx = with(density) { 16.dp.toPx() }
+        val latestThumbHeightPx by rememberUpdatedState(thumbHeightPx)
+        val latestMaxThumbOffsetPx by rememberUpdatedState(maxThumbOffsetPx)
+        val latestScrollProgress by rememberUpdatedState(scrollProgress)
+        val latestHaptics by rememberUpdatedState(haptics)
+
+        val grabSlopPx = with(density) { 20.dp.toPx() }
+        val exclusionPadPx = with(density) { 12.dp.toPx() }
+        val exclusionTopPx = (thumbOffsetPx - exclusionPadPx).coerceIn(
+            0f,
+            (trackHeightPx - thumbHeightPx).coerceAtLeast(0f)
+        )
 
         Box(
             modifier = Modifier
-                .width(28.dp)
+                .width(36.dp)
                 .fillMaxHeight()
-                .pointerInput(state, totalItems, maxThumbOffsetPx, thumbHeightPx) {
+                .testTag("editorial_scrollbar_track")
+                .pointerInput(state) {
                     detectVerticalDragGestures(
                         onDragStart = { startOffset ->
-                            isDragging = true
-                            haptics.tick()
-                            val currentTop = scrollProgress * maxThumbOffsetPx
-                            val inThumb = startOffset.y in (currentTop - grabSlopPx)..(currentTop + thumbHeightPx + grabSlopPx)
-                            dragTouchOffsetPx = if (inThumb) {
-                                (startOffset.y - currentTop).coerceIn(0f, thumbHeightPx)
+                            val curThumbH = latestThumbHeightPx
+                            val curMaxOffset = latestMaxThumbOffsetPx
+                            val curProgress = latestScrollProgress
+
+                            val layoutInfo = state.layoutInfo
+                            val items = layoutInfo.totalItemsCount.coerceAtLeast(1)
+                            val visible = layoutInfo.visibleItemsInfo
+                            val visibleSpan = if (visible.isNotEmpty()) {
+                                val first = visible.first()
+                                val last = visible.last()
+                                val firstFrac =
+                                    (state.firstVisibleItemScrollOffset.toFloat() / first.size.coerceAtLeast(1))
+                                        .coerceIn(0f, 1f)
+                                val viewportBottom = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding
+                                val lastFrac =
+                                    ((viewportBottom - last.offset).toFloat() / last.size.coerceAtLeast(1))
+                                        .coerceIn(0f, 1f)
+                                (last.index + lastFrac - (first.index + firstFrac)).coerceAtLeast(1f)
                             } else {
-                                thumbHeightPx / 2f
+                                1f
                             }
-                            val targetTop = (startOffset.y - dragTouchOffsetPx).coerceIn(0f, maxThumbOffsetPx)
-                            val f = (targetTop / maxThumbOffsetPx).coerceIn(0f, 1f)
+                            dragScrollableSpan = (items.toFloat() - visibleSpan).coerceAtLeast(1f)
+
+                            val currentTop = curProgress * curMaxOffset
+                            val inThumb = startOffset.y in
+                                (currentTop - grabSlopPx)..(currentTop + curThumbH + grabSlopPx)
+                            dragTouchOffsetPx = if (inThumb) {
+                                (startOffset.y - currentTop).coerceIn(0f, curThumbH)
+                            } else {
+                                curThumbH / 2f
+                            }
+                            val targetTop = (startOffset.y - dragTouchOffsetPx).coerceIn(0f, curMaxOffset)
+                            val f = (targetTop / curMaxOffset).coerceIn(0f, 1f)
                             dragFraction = f
+                            isDragging = true
+                            latestHaptics.tick()
                             if (!inThumb) {
-                                scope.launch {
-                                    scrollLazyListToFraction(state, f)
-                                }
+                                dragTargets.trySend(f)
                             }
                         },
                         onDragEnd = { isDragging = false },
                         onDragCancel = { isDragging = false },
                         onVerticalDrag = { change, _ ->
                             change.consume()
-                            val targetTop = (change.position.y - dragTouchOffsetPx).coerceIn(0f, maxThumbOffsetPx)
-                            val f = (targetTop / maxThumbOffsetPx).coerceIn(0f, 1f)
+                            val curMaxOffset = latestMaxThumbOffsetPx
+                            val targetTop = (change.position.y - dragTouchOffsetPx).coerceIn(0f, curMaxOffset)
+                            val f = (targetTop / curMaxOffset).coerceIn(0f, 1f)
                             dragFraction = f
-                            scope.launch {
-                                scrollLazyListToFraction(state, f)
-                            }
+                            dragTargets.trySend(f)
                         }
                     )
                 }
         ) {
+            // Localized system-gesture exclusion around the thumb so Android's right-edge back gesture
+            // does not steal vertical drags starting on the scrollbar handle.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset { IntOffset(x = 0, y = exclusionTopPx.roundToInt()) }
+                    .width(36.dp)
+                    .height(thumbHeightDp + 24.dp)
+                    .systemGestureExclusion()
+            )
+
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -207,33 +272,8 @@ fun EditorialLazyScrollbar(
                     .alpha(thumbAlpha)
                     .clip(RoundedCornerShape(50))
                     .background(thumbColor)
+                    .testTag("editorial_scrollbar_thumb")
             )
         }
     }
-}
-
-private suspend fun scrollLazyListToFraction(
-    state: LazyListState,
-    fraction: Float
-) {
-    val layoutInfo = state.layoutInfo
-    val totalItems = layoutInfo.totalItemsCount
-    if (totalItems <= 0) return
-
-    val visibleItems = layoutInfo.visibleItemsInfo
-    val avgItemHeight = if (visibleItems.isNotEmpty()) {
-        visibleItems.sumOf { it.size }.toFloat() / visibleItems.size
-    } else {
-        48f
-    }.coerceAtLeast(1f)
-
-    val viewportHeight = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset)
-        .toFloat()
-        .coerceAtLeast(1f)
-    val maxScrollPx = (totalItems * avgItemHeight - viewportHeight).coerceAtLeast(0f)
-    val targetScrollPx = fraction.coerceIn(0f, 1f) * maxScrollPx
-
-    val targetIndex = (targetScrollPx / avgItemHeight).toInt().coerceIn(0, totalItems - 1)
-    val remainderOffset = (targetScrollPx - targetIndex * avgItemHeight).roundToInt().coerceAtLeast(0)
-    state.scrollToItem(index = targetIndex, scrollOffset = remainderOffset)
 }
