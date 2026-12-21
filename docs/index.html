@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Έλεγχος Κειμένων · Παλαιά Διαθήκη</title>
+  <meta name="description" content="Διαδραστικό ερωτηματολόγιο ελέγχου τυπογραφικών λαθών και OCR για την εφαρμογή Παλαιά Διαθήκη.">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("color-scheme");
+        if (saved === "light" || saved === "dark" || saved === "light dark") {
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) meta.setAttribute("content", saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a href="#issues-list" class="skip-link">Μετάβαση στα ευρήματα</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="header-top">
+        <div class="brand">
+          <h1>Έλεγχος Κειμένων · Παλαιά Διαθήκη</h1>
+          <p class="subtitle">
+            Απάντησε σε κάθε πιθανό τυπογραφικό λάθος με
+            <strong>Ναι</strong> (κάνε την προτεινόμενη αλλαγή),
+            <strong>Όχι</strong> (μην κάνεις αλλαγή) ή
+            <strong>Άλλο</strong> (γράψε τη δική σου διόρθωση).
+          </p>
+        </div>
+
+        <div class="header-actions">
+          <div class="theme-group" role="group" aria-label="Θέμα εμφάνισης">
+            <button type="button" class="theme-btn" data-theme="light dark" aria-pressed="true">Αυτόματο</button>
+            <button type="button" class="theme-btn" data-theme="light" aria-pressed="false">Φωτεινό</button>
+            <button type="button" class="theme-btn" data-theme="dark" aria-pressed="false">Σκοτεινό</button>
+          </div>
+          <button type="button" id="open-export-btn" class="btn btn-primary">Εξαγωγή απαντήσεων</button>
+        </div>
+      </div>
+
+      <div class="progress-bar-row">
+        <div class="progress-wrap">
+          <progress id="progress-el" value="0" max="100" aria-label="Πρόοδος ελέγχου"></progress>
+          <span id="save-indicator" class="save-indicator" aria-live="polite">Αποθηκεύεται αυτόματα τοπικά</span>
+        </div>
+        <ul class="stats-pills" id="stats-pills" aria-label="Σύνοψη απαντήσεων">
+          <li class="pill pill-total">Απαντημένα: <strong id="stat-answered">0/0</strong></li>
+          <li class="pill pill-yes">Ναι: <strong id="stat-yes">0</strong></li>
+          <li class="pill pill-no">Όχι: <strong id="stat-no">0</strong></li>
+          <li class="pill pill-other">Άλλο: <strong id="stat-other">0</strong></li>
+          <li class="pill pill-pending">Αναπάντητα: <strong id="stat-pending">0</strong></li>
+        </ul>
+      </div>
+    </div>
+  </header>
+
+  <div class="container main-layout">
+    <search class="filter-panel" aria-label="Φίλτρα ευρημάτων">
+      <div class="filters-grid">
+        <div class="field-group">
+          <label for="filter-book">Βιβλίο</label>
+          <select id="filter-book">
+            <option value="">Όλα τα βιβλία</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="filter-field">Κείμενο</label>
+          <select id="filter-field">
+            <option value="">Όλα τα κείμενα</option>
+            <option value="intro">Εισαγωγή</option>
+            <option value="lxx">Ο΄ (Εβδομήκοντα)</option>
+            <option value="kol">Κολιτσάρας</option>
+            <option value="trem">Τρεμπέλας</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="filter-category">Κατηγορία</label>
+          <select id="filter-category">
+            <option value="">Όλες οι κατηγορίες</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="filter-confidence">Βεβαιότητα</label>
+          <select id="filter-confidence">
+            <option value="">Όλες</option>
+            <option value="high">Υψηλή</option>
+            <option value="medium">Μέτρια</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="filter-status">Κατάσταση</label>
+          <select id="filter-status">
+            <option value="">Όλα</option>
+            <option value="unanswered">Αναπάντητα</option>
+            <option value="answered">Απαντημένα</option>
+            <option value="yes">Ναι</option>
+            <option value="no">Όχι</option>
+            <option value="other">Άλλο</option>
+            <option value="other_empty">«Άλλο» χωρίς κείμενο</option>
+          </select>
+        </div>
+
+        <div class="field-group field-search">
+          <label for="filter-query">Αναζήτηση</label>
+          <input id="filter-query" type="search" placeholder="π.χ. Κταν, Ιουδίθ, ERR-0042…" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="filter-actions">
+        <button type="button" id="next-unanswered-btn" class="btn btn-secondary">Επόμενο αναπάντητο</button>
+        <button type="button" id="approve-page-high-btn" class="btn btn-secondary">Έγκριση «Ναι» (υψηλής βεβαιότητας) στη σελίδα</button>
+        <button type="button" id="clear-filters-btn" class="btn btn-ghost">Καθαρισμός φίλτρων</button>
+        <span id="results-summary" class="results-summary" aria-live="polite">Φόρτωση ευρημάτων…</span>
+      </div>
+    </search>
+
+    <main id="issues-main">
+      <nav id="pagination-top" class="pagination" aria-label="Σελιδοποίηση επάνω" hidden>
+        <button type="button" class="btn btn-secondary" data-page-action="prev">Προηγούμενη</button>
+        <span class="page-info" id="page-info-top">Σελίδα 1 από 1</span>
+        <button type="button" class="btn btn-secondary" data-page-action="next">Επόμενη</button>
+      </nav>
+
+      <div id="status-banner" class="status-banner" aria-live="polite">Φόρτωση δεδομένων ελέγχου…</div>
+
+      <section id="issues-list" class="issues-list" aria-label="Λίστα πιθανών λαθών"></section>
+
+      <nav id="pagination-bottom" class="pagination" aria-label="Σελιδοποίηση κάτω" hidden>
+        <button type="button" class="btn btn-secondary" data-page-action="prev">Προηγούμενη</button>
+        <span class="page-info" id="page-info-bottom">Σελίδα 1 από 1</span>
+        <button type="button" class="btn btn-secondary" data-page-action="next">Επόμενη</button>
+      </nav>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Όλες οι απαντήσεις αποθηκεύονται στον browser σου (localStorage). Όταν τελειώσεις, πάτησε <strong>«Εξαγωγή απαντήσεων»</strong> και στείλε μας το αρχείο ή το JSON κείμενο για να εφαρμοστούν οι αλλαγές στην εφαρμογή.</p>
+    </div>
+  </footer>
+
+  <dialog id="export-dialog" aria-labelledby="export-dialog-title">
+    <div class="dialog-header">
+      <h2 id="export-dialog-title">Εξαγωγή &amp; Διαχείριση Απαντήσεων</h2>
+      <button type="button" id="close-export-btn" class="btn btn-ghost" aria-label="Κλείσιμο">Κλείσιμο ✕</button>
+    </div>
+
+    <div class="dialog-body">
+      <div id="export-summary-grid" class="export-summary-grid"></div>
+
+      <div id="incomplete-other-warning" class="warning-box" hidden>
+        <p id="incomplete-other-text"></p>
+        <button type="button" id="jump-incomplete-other-btn" class="btn btn-secondary">Προβολή «Άλλο» χωρίς κείμενο</button>
+      </div>
+
+      <div class="export-actions-stack">
+        <button type="button" id="download-json-btn" class="btn btn-primary">Λήψη JSON (apantiseis-palaia-diathiki.json)</button>
+        <button type="button" id="copy-json-btn" class="btn btn-secondary">Αντιγραφή JSON στο πρόχειρο</button>
+      </div>
+
+      <p id="export-feedback" class="export-feedback" aria-live="polite"></p>
+
+      <hr class="dialog-divider">
+
+      <div class="import-section">
+        <h3>Εισαγωγή αποθηκευμένου JSON</h3>
+        <p class="small-note">Αν συνέχισες από άλλη συσκευή, ανέβασε το προηγούμενο αρχείο JSON για να επαναφέρεις τις απαντήσεις σου.</p>
+        <label for="import-json-input" class="file-label btn btn-secondary">Επιλογή αρχείου JSON</label>
+        <input id="import-json-input" type="file" accept=".json,application/json" class="visually-hidden">
+      </div>
+
+      <hr class="dialog-divider">
+
+      <div class="danger-section">
+        <button type="button" id="reset-all-btn" class="btn btn-danger">Διαγραφή όλων των απαντήσεων</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
