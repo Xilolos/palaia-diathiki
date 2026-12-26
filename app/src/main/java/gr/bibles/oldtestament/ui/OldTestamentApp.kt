@@ -19,6 +19,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -133,7 +134,6 @@ fun OldTestamentApp(
         pageCount = { destinations.size }
     )
     var lastProgrammaticMainPage by remember { mutableIntStateOf(-1) }
-    var navBarClickAnimating by remember { mutableStateOf(false) }
     var navBarScrollJob by remember { mutableStateOf<Job?>(null) }
     var readerChromeVisible by rememberSaveable { mutableStateOf(true) }
     var showTextOptions by rememberSaveable { mutableStateOf(false) }
@@ -156,20 +156,40 @@ fun OldTestamentApp(
         val distance = abs(targetPage - mainPagerState.currentPage).coerceAtLeast(1)
         lastProgrammaticMainPage = targetPage
         navBarScrollJob?.cancel()
-        navBarClickAnimating = fromNavBar
         navBarScrollJob = scope.launch {
-            try {
+            if (fromNavBar && distance > 1) {
+                val layoutInfo = mainPagerState.layoutInfo
+                val pageSizePx = layoutInfo.pageSize + layoutInfo.pageSpacing
+                if (pageSizePx > 0) {
+                    val currentPos = mainPagerState.currentPage + mainPagerState.currentPageOffsetFraction
+                    val deltaPx = (targetPage - currentPos) * pageSizePx
+                    mainPagerState.animateScrollBy(
+                        value = deltaPx,
+                        animationSpec = tween(
+                            durationMillis = 220 + 135 * distance,
+                            easing = FastOutSlowInEasing
+                        )
+                    )
+                    mainPagerState.scrollToPage(targetPage)
+                } else {
+                    val step = if (targetPage > mainPagerState.currentPage) 1 else -1
+                    var p = mainPagerState.currentPage
+                    while (p != targetPage) {
+                        p += step
+                        mainPagerState.animateScrollToPage(
+                            page = p,
+                            animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
+                        )
+                    }
+                }
+            } else {
                 mainPagerState.animateScrollToPage(
                     page = targetPage,
                     animationSpec = tween(
-                        durationMillis = if (fromNavBar) 220 + 95 * distance else 250 + 60 * distance,
+                        durationMillis = if (fromNavBar) 240 else 250 + 60 * distance,
                         easing = FastOutSlowInEasing
                     )
                 )
-            } finally {
-                if (fromNavBar) {
-                    navBarClickAnimating = false
-                }
             }
         }
     }
@@ -207,20 +227,6 @@ fun OldTestamentApp(
             }
         }
         animateToMainPage(dest.ordinal, fromNavBar = fromNavBar)
-    }
-
-    LaunchedEffect(mainPagerState) {
-        var previousObservedPage = mainPagerState.currentPage
-        snapshotFlow { mainPagerState.currentPage }
-            .distinctUntilChanged()
-            .collect { page ->
-                if (page != previousObservedPage) {
-                    previousObservedPage = page
-                    if (navBarClickAnimating) {
-                        haptics.tick()
-                    }
-                }
-            }
     }
 
     LaunchedEffect(mainPagerState) {
@@ -521,7 +527,7 @@ fun OldTestamentApp(
                     CompositionLocalProvider(LocalOuterTabPagerState provides mainPagerState) {
                         HorizontalPager(
                             state = mainPagerState,
-                            beyondViewportPageCount = 1,
+                            beyondViewportPageCount = destinations.size - 1,
                             userScrollEnabled = detailBook == null,
                             flingBehavior = PagerDefaults.flingBehavior(
                                 state = mainPagerState,
@@ -563,7 +569,10 @@ fun OldTestamentApp(
                     FloatingNavBar(
                         current = activeNavDest,
                         visible = detailBook == null && (activeNavDest != NavDestination.READER || readerChromeVisible),
-                        onSelect = { dest -> navigateTo(dest, fromNavBar = true) },
+                        onSelect = { dest ->
+                            haptics.tick()
+                            navigateTo(dest, fromNavBar = true)
+                        },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
 
@@ -629,9 +638,16 @@ fun OldTestamentApp(
                             },
                             onSelectChapter = { ch ->
                                 viewModel.openChapter(book.id, ch, scrollToVerse = 1)
-                                detailExitFromPredictive = false
-                                detailBookId = null
-                                navigateTo(NavDestination.READER)
+                                dismissKeyboardAndFocus()
+                                readerChromeVisible = true
+                                backStack = backStack.filterNot { it == NavDestination.READER } + NavDestination.READER
+                                lastProgrammaticMainPage = NavDestination.READER.ordinal
+                                navBarScrollJob?.cancel()
+                                scope.launch {
+                                    mainPagerState.scrollToPage(NavDestination.READER.ordinal)
+                                    detailExitFromPredictive = false
+                                    detailBookId = null
+                                }
                             }
                         )
                     }
@@ -796,7 +812,18 @@ private fun MainTabContent(
                 currentBook = readerState.currentBook,
                 currentChapter = readerState.currentChapter,
                 showContinueReading = settings.hasStartedReading,
+                hasPreviousChapter = viewModel.hasPreviousChapter(),
+                hasNextChapter = viewModel.hasNextChapter(),
+                useGreekChapterNumerals = settings.useGreekChapterNumerals,
                 onContinueReading = { onNavigate(NavDestination.READER) },
+                onPreviousChapter = {
+                    viewModel.goPreviousChapter()
+                    onNavigate(NavDestination.READER)
+                },
+                onNextChapter = {
+                    viewModel.goNextChapter()
+                    onNavigate(NavDestination.READER)
+                },
                 onOpenBookDetail = onOpenBookDetail
             )
         }

@@ -116,7 +116,10 @@ import gr.bibles.oldtestament.ui.books.ChapterPickerSheet
 import gr.bibles.oldtestament.ui.components.EditorialLazyScrollbar
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
 import gr.bibles.oldtestament.ui.components.NestedInnerPager
+import gr.bibles.oldtestament.ui.components.appendInlineBold
+import gr.bibles.oldtestament.ui.components.parseInlineBold
 import gr.bibles.oldtestament.ui.components.rememberHaptics
+import gr.bibles.oldtestament.ui.components.stripInlineBold
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
 import gr.bibles.oldtestament.ui.theme.LocalReadingPalette
@@ -218,17 +221,27 @@ fun ReaderScreen(
             }
     }
 
-    // Scroll all commentary pages to target verse after loading a chapter
-    LaunchedEffect(uiState.verses, uiState.targetScrollVerse) {
+    // Scroll active commentary page FIRST (and others non-blocking) after loading/navigating to a chapter
+    LaunchedEffect(uiState.navigationSeq, uiState.currentBook?.id, uiState.currentChapter, uiState.verses) {
+        if (uiState.verses.isEmpty()) return@LaunchedEffect
         val target = uiState.targetScrollVerse
-        if (target != null && uiState.verses.isNotEmpty()) {
-            val scrollIdx = if (target <= 1) {
-                0
-            } else {
-                val idx = uiState.verses.indexOfFirst { it.verseNumber >= target }
-                if (idx >= 0) idx + 1 else 0
+        val scrollIdx = if (target == null || target <= 1) {
+            0
+        } else {
+            val idx = uiState.verses.indexOfFirst { it.verseNumber >= target }
+            if (idx >= 0) idx + 1 else 0
+        }
+        val activePage = pagerState.currentPage.coerceIn(listStates.indices)
+        listStates[activePage].scrollToItem(scrollIdx, 0)
+        listStates.forEachIndexed { idx, state ->
+            if (idx != activePage) {
+                launch { state.scrollToItem(scrollIdx, 0) }
             }
-            listStates.forEach { it.scrollToItem(scrollIdx) }
+        }
+        if (scrollIdx == 0) {
+            onChromeVisibilityChange(true)
+        }
+        if (target != null) {
             onClearTargetScroll()
         }
     }
@@ -333,7 +346,7 @@ fun ReaderScreen(
                             end = 22.dp
                         )
                     ) {
-                        item(key = "chapter_header") {
+                        item(key = "chapter_header_${uiState.currentBook?.id}_${uiState.currentChapter}") {
                             val book = uiState.currentBook
                             Column(
                                 modifier = Modifier
@@ -425,7 +438,7 @@ fun ReaderScreen(
                             )
                         }
 
-                        item(key = "chapter_footer") {
+                        item(key = "chapter_footer_${uiState.currentBook?.id}_${uiState.currentChapter}") {
                             ChapterFooterNav(
                                 hasPrevious = hasPreviousChapter,
                                 hasNext = hasNextChapter,
@@ -537,14 +550,14 @@ fun ReaderScreen(
             },
             onCopy = {
                 val citation = "$bookTitle ${verse.chapter}:${verse.verseNumber}"
-                val content = verse.textFor(activeMode).ifBlank { verse.lxxText }
+                val content = stripInlineBold(verse.textFor(activeMode).ifBlank { verse.lxxText })
                 copyToClipboard(context, "$citation\n$content")
                 Toast.makeText(context, "Αντιγράφηκε: $citation", Toast.LENGTH_SHORT).show()
                 selectedVerseNumber = null
             },
             onShare = {
                 val citation = "$bookTitle ${verse.chapter}:${verse.verseNumber}"
-                val content = verse.textFor(activeMode).ifBlank { verse.lxxText }
+                val content = stripInlineBold(verse.textFor(activeMode).ifBlank { verse.lxxText })
                 shareText(context, "$citation\n\n$content")
                 selectedVerseNumber = null
             }
@@ -862,7 +875,7 @@ private fun VerseRow(
                                     color = palette.secondaryInk
                                 )
                                 Text(
-                                    text = verse.lxxText,
+                                    text = remember(verse.lxxText) { parseInlineBold(verse.lxxText) },
                                     fontFamily = bodyFont,
                                     fontStyle = FontStyle.Italic,
                                     fontSize = (settings.fontSizeSp * 0.94f).sp,
@@ -931,7 +944,7 @@ private fun VerseRow(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (settings.parallelShowOriginal && verse.lxxText.isNotBlank()) {
                             Text(
-                                text = verse.lxxText,
+                                text = remember(verse.lxxText) { parseInlineBold(verse.lxxText) },
                                 fontFamily = bodyFont,
                                 fontStyle = FontStyle.Italic,
                                 fontSize = (settings.fontSizeSp * 0.92f).sp,
@@ -1027,7 +1040,7 @@ private fun buildVerseAnnotatedText(
             append("$verseNumber\u2009 ")
         }
     }
-    append(text)
+    appendInlineBold(text)
 }
 
 @Composable
@@ -1052,7 +1065,7 @@ private fun ParallelCommentaryBlock(
             color = if (accentLabel) palette.accent else palette.secondaryInk
         )
         Text(
-            text = text,
+            text = remember(text) { parseInlineBold(text) },
             fontFamily = settings.fontFamily.toFontFamily(),
             fontSize = settings.fontSizeSp.sp,
             lineHeight = (settings.fontSizeSp * settings.lineHeightMultiplier).sp,
@@ -1276,7 +1289,7 @@ private fun ComparisonCard(
                 color = if (highlighted) palette.accent else palette.secondaryInk
             )
             Text(
-                text = body,
+                text = remember(body) { parseInlineBold(body) },
                 fontFamily = LiterataFontFamily,
                 fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
                 fontSize = 15.5.sp,

@@ -69,6 +69,7 @@ import gr.bibles.oldtestament.data.ReadingTheme
 import gr.bibles.oldtestament.ui.components.ChapterNumberingToggle
 import gr.bibles.oldtestament.ui.components.EditorialLazyScrollbar
 import gr.bibles.oldtestament.ui.components.OrthodoxBannerImage
+import gr.bibles.oldtestament.ui.components.parseInlineBold
 import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
 import gr.bibles.oldtestament.ui.theme.LiterataFontFamily
@@ -303,7 +304,7 @@ fun BookDetailScreen(
                             exit = shrinkVertically(tween(180)) + fadeOut(tween(140))
                         ) {
                             Text(
-                                text = book.introText,
+                                text = remember(book.introText) { parseInlineBold(book.introText) },
                                 fontFamily = LiterataFontFamily,
                                 fontSize = 15.5.sp,
                                 lineHeight = 25.sp,

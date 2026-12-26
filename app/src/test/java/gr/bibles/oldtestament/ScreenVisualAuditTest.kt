@@ -268,7 +268,11 @@ class ScreenVisualAuditTest {
                     currentBook = sampleBooks.first(),
                     currentChapter = 4,
                     showContinueReading = false,
+                    hasPreviousChapter = true,
+                    hasNextChapter = true,
                     onContinueReading = {},
+                    onPreviousChapter = {},
+                    onNextChapter = {},
                     onOpenBookDetail = {}
                 )
             }

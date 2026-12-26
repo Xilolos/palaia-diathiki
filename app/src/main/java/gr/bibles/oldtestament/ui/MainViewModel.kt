@@ -20,6 +20,7 @@ import gr.bibles.oldtestament.data.UserDatabase
 import gr.bibles.oldtestament.data.UserPreferences
 import gr.bibles.oldtestament.data.Verse
 import gr.bibles.oldtestament.data.VerseDividerStyle
+import gr.bibles.oldtestament.ui.components.stripInlineBold
 import gr.bibles.oldtestament.updater.AppUpdater
 import gr.bibles.oldtestament.updater.ReleaseInfo
 import gr.bibles.oldtestament.updater.UpdateState
@@ -39,6 +40,7 @@ data class ReaderUiState(
     val currentBook: Book? = null,
     val currentChapter: Int = 1,
     val targetScrollVerse: Int? = null,
+    val navigationSeq: Long = 0L,
     val verses: List<Verse> = emptyList()
 )
 
@@ -110,6 +112,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var updateJob: Job? = null
     private var backgroundUpdateJob: Job? = null
     private var lastBackgroundCheckMs: Long = 0L
+    private var chapterNavigationCounter: Long = 0L
 
     init {
         viewModelScope.launch {
@@ -188,11 +191,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             _readerState.value = _readerState.value.copy(isLoading = true)
             val verses = bibleDb.getChapterVerses(book.id, safeChapter)
+            chapterNavigationCounter++
             _readerState.value = ReaderUiState(
                 isLoading = false,
                 currentBook = book,
                 currentChapter = safeChapter,
                 targetScrollVerse = scrollToVerse,
+                navigationSeq = chapterNavigationCounter,
                 verses = verses
             )
 
@@ -302,7 +307,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (isSaved) {
                 bookmarkDao.deleteByLocation(book.id, verse.chapter, verse.verseNumber)
             } else {
-                val snippet = verse.textFor(mode).ifBlank { verse.lxxText }.take(180)
+                val snippet = stripInlineBold(verse.textFor(mode).ifBlank { verse.lxxText }).take(180)
                 bookmarkDao.upsert(
                     BookmarkEntity(
                         bookId = book.id,

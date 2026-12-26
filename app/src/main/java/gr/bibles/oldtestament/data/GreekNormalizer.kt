@@ -4,6 +4,7 @@ import java.text.Normalizer
 import java.util.Locale
 
 object GreekNormalizer {
+    private val BOLD_TAG_REGEX = Regex("</?b>")
     private val COMBINING_MARKS_REGEX = Regex("\\p{Mn}+")
     private val NON_ALNUM_REGEX = Regex("[^\\p{L}\\p{Nd}]+")
     private val MULTI_SPACE_REGEX = Regex("\\s+")
@@ -33,7 +34,12 @@ object GreekNormalizer {
      */
     fun normalize(input: String): String {
         if (input.isBlank()) return ""
-        val nfd = Normalizer.normalize(input, Normalizer.Form.NFD)
+        val withoutTags = if (input.contains("<b>") || input.contains("</b>")) {
+            BOLD_TAG_REGEX.replace(input, "")
+        } else {
+            input
+        }
+        val nfd = Normalizer.normalize(withoutTags, Normalizer.Form.NFD)
         val stripped = COMBINING_MARKS_REGEX.replace(nfd, "")
         val lower = stripped.lowercase().replace('ς', 'σ')
         val cleaned = NON_ALNUM_REGEX.replace(lower, " ")
@@ -88,13 +94,18 @@ object GreekNormalizer {
     fun findHighlightRanges(originalText: String, rawQuery: String): List<IntRange> {
         val tokens = tokenize(rawQuery).filter { it.length >= 2 }
         if (tokens.isEmpty() || originalText.isEmpty()) return emptyList()
+        val cleanText = if (originalText.contains("<b>") || originalText.contains("</b>")) {
+            BOLD_TAG_REGEX.replace(originalText, "")
+        } else {
+            originalText
+        }
 
-        // Map each normalized character back to its index in originalText
-        val normChars = StringBuilder(originalText.length)
-        val origIndices = ArrayList<Int>(originalText.length)
+        // Map each normalized character back to its index in cleanText
+        val normChars = StringBuilder(cleanText.length)
+        val origIndices = ArrayList<Int>(cleanText.length)
 
-        for (i in originalText.indices) {
-            val ch = originalText[i]
+        for (i in cleanText.indices) {
+            val ch = cleanText[i]
             val nfd = Normalizer.normalize(ch.toString(), Normalizer.Form.NFD)
             for (c in nfd) {
                 if (Character.getType(c).toByte() != Character.NON_SPACING_MARK) {

@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const STORAGE_KEY = "palaia_diathiki_proofread_v1";
+  const STORAGE_KEY = "palaia_diathiki_proofread_v2";
   const THEME_KEY = "color-scheme";
   const PAGE_SIZE = 25;
 

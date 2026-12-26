@@ -8,12 +8,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -86,6 +89,7 @@ import gr.bibles.oldtestament.ui.components.EditorialSearchField
 import gr.bibles.oldtestament.ui.components.EditorialUnderlineTabs
 import gr.bibles.oldtestament.ui.components.NestedInnerPager
 import gr.bibles.oldtestament.ui.components.clearFocusOnTap
+import gr.bibles.oldtestament.ui.components.parseInlineBold
 import gr.bibles.oldtestament.ui.components.rememberClearFocusOnDrag
 import gr.bibles.oldtestament.ui.components.rememberHaptics
 import gr.bibles.oldtestament.ui.theme.InterFontFamily
@@ -108,7 +112,12 @@ fun BooksScreen(
     currentBook: Book?,
     currentChapter: Int,
     showContinueReading: Boolean,
+    hasPreviousChapter: Boolean,
+    hasNextChapter: Boolean,
+    useGreekChapterNumerals: Boolean = false,
     onContinueReading: () -> Unit,
+    onPreviousChapter: () -> Unit,
+    onNextChapter: () -> Unit,
     onOpenBookDetail: (bookId: Int) -> Unit
 ) {
     val palette = LocalReadingPalette.current
@@ -236,26 +245,61 @@ fun BooksScreen(
                 ) {
                 if (showContinueReading && currentBook != null && tab == BookCategoryTab.ALL && filterQuery.isBlank()) {
                     item(key = "continue_row") {
-                        Column(
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = palette.surface,
+                            border = BorderStroke(0.8.dp, palette.divider),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    haptics.tick()
-                                    focusManager.clearFocus(force = true)
-                                    keyboardController?.hide()
-                                    onContinueReading()
-                                }
+                                .padding(horizontal = 20.dp, vertical = 8.dp)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 15.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                    .height(IntrinsicSize.Min),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(50.dp)
+                                        .fillMaxHeight()
+                                        .defaultMinSize(minHeight = 58.dp)
+                                        .clickable(enabled = hasPreviousChapter) {
+                                            haptics.tick()
+                                            focusManager.clearFocus(force = true)
+                                            keyboardController?.hide()
+                                            onPreviousChapter()
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                        contentDescription = "Προηγούμενο κεφάλαιο",
+                                        tint = if (hasPreviousChapter) palette.ink else palette.secondaryInk.copy(alpha = 0.3f),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .width(0.5.dp)
+                                        .fillMaxHeight()
+                                        .background(palette.divider)
+                                )
+
                                 Column(
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 58.dp)
+                                        .clickable {
+                                            haptics.tick()
+                                            focusManager.clearFocus(force = true)
+                                            keyboardController?.hide()
+                                            onContinueReading()
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
                                 ) {
                                     Text(
                                         text = "ΣΥΝΕΧΕΙΑ ΑΝΑΓΝΩΣΗΣ",
@@ -263,28 +307,52 @@ fun BooksScreen(
                                         fontSize = 10.5.sp,
                                         letterSpacing = 1.1.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = palette.accent
+                                        color = palette.accent,
+                                        maxLines = 1
+                                    )
+                                    val chLabel = GreekNormalizer.formatChapterNumber(
+                                        currentChapter,
+                                        useGreekChapterNumerals
                                     )
                                     Text(
-                                        text = "${currentBook.title} · Κεφάλαιο $currentChapter",
+                                        text = "${currentBook.title} · Κεφ. $chLabel",
                                         fontFamily = InterFontFamily,
-                                        fontSize = 16.5.sp,
+                                        fontSize = 15.5.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = palette.ink
+                                        color = palette.ink,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                    contentDescription = null,
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(18.dp)
+
+                                Box(
+                                    modifier = Modifier
+                                        .width(0.5.dp)
+                                        .fillMaxHeight()
+                                        .background(palette.divider)
                                 )
+
+                                Box(
+                                    modifier = Modifier
+                                        .width(50.dp)
+                                        .fillMaxHeight()
+                                        .defaultMinSize(minHeight = 58.dp)
+                                        .clickable(enabled = hasNextChapter) {
+                                            haptics.tick()
+                                            focusManager.clearFocus(force = true)
+                                            keyboardController?.hide()
+                                            onNextChapter()
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = "Επόμενο κεφάλαιο",
+                                        tint = if (hasNextChapter) palette.ink else palette.secondaryInk.copy(alpha = 0.3f),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                             }
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 20.dp),
-                                thickness = 0.5.dp,
-                                color = palette.divider
-                            )
                         }
                     }
                 }
@@ -659,7 +727,7 @@ fun BookIntroDialog(
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    text = book.introText,
+                    text = remember(book.introText) { parseInlineBold(book.introText) },
                     fontFamily = LiterataFontFamily,
                     fontSize = 15.sp,
                     lineHeight = 24.sp,
@@ -689,7 +757,11 @@ private fun BooksScreenPreview() {
             currentBook = sample.first(),
             currentChapter = 3,
             showContinueReading = true,
+            hasPreviousChapter = true,
+            hasNextChapter = true,
             onContinueReading = {},
+            onPreviousChapter = {},
+            onNextChapter = {},
             onOpenBookDetail = {}
         )
     }

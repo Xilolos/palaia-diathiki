@@ -219,7 +219,7 @@ class BibleDatabase(private val context: Context) {
     companion object {
         private const val DB_NAME = "old_testament.db"
         private const val COMPRESSED_DB_ASSET = "old_testament.db.gz"
-        private const val EXPECTED_CONTENT_VERSION = 1
+        private const val EXPECTED_CONTENT_VERSION = 2
 
         internal fun cleanIntroText(raw: String): String {
             val trimmed = raw.trim()

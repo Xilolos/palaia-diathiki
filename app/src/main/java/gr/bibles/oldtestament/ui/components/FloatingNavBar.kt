@@ -177,12 +177,12 @@ fun FloatingNavBar(
                         // Interpolate alpha from highlightSurface.copy(alpha = 0f) to prevent dark-RGB flash
                         val bgColor by animateColorAsState(
                             targetValue = if (isSelected) palette.highlightSurface else palette.highlightSurface.copy(alpha = 0f),
-                            animationSpec = tween(durationMillis = 130),
+                            animationSpec = tween(durationMillis = 100),
                             label = "navPillBg"
                         )
                         val contentColor by animateColorAsState(
                             targetValue = if (isSelected) palette.accent else palette.secondaryInk,
-                            animationSpec = tween(durationMillis = 130),
+                            animationSpec = tween(durationMillis = 100),
                             label = "navPillContent"
                         )
 
@@ -213,13 +213,13 @@ fun FloatingNavBar(
                             AnimatedVisibility(
                                 visible = isSelected,
                                 enter = expandHorizontally(
-                                    animationSpec = tween(durationMillis = 150),
+                                    animationSpec = tween(durationMillis = 120),
                                     expandFrom = Alignment.Start
-                                ) + fadeIn(tween(durationMillis = 130)),
+                                ) + fadeIn(tween(durationMillis = 100)),
                                 exit = shrinkHorizontally(
-                                    animationSpec = tween(durationMillis = 110),
+                                    animationSpec = tween(durationMillis = 90),
                                     shrinkTowards = Alignment.Start
-                                ) + fadeOut(tween(durationMillis = 90))
+                                ) + fadeOut(tween(durationMillis = 75))
                             ) {
                                 Row {
                                     Spacer(Modifier.width(7.dp))
